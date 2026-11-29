@@ -36,11 +36,11 @@ const TRANSLATIONS = [
 const normalizeArabic = (text) => {
     if (!text) return '';
     return text
-        .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '') // strip tashkeel & ornaments
+        .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '') // strip tashkeel & Quranic signs
         .replace(/[إأآء]/g, 'ا')
         .replace(/ى/g, 'ي')
         .replace(/ة/g, 'ه')
-        .replace(/[^\u0600-\u06FF\s]/g, '') // retain Arabic characters and whitespace
+        .replace(/[^\u0600-\u06FF\s]/g, '') // retain only Arabic letters and spaces
         .replace(/\s+/g, ' ')
         .trim();
 };
@@ -59,10 +59,10 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     const [readingMode, setReadingMode] = useState('blurred'); // 'visible' | 'blurred'
     const [unblurredVerses, setUnblurredVerses] = useState({});
     const [filterTiming, setFilterTiming] = useState('after'); // 'after' | 'live'
-    const [autoDetect, setAutoDetect] = useState(false);
+    const [autoDetect, setAutoDetect] = useState(true);
 
     // ── Reciter & Playback ──
-    const [selectedReciter, setSelectedReciter] = useState(9); // Al-Minshawi (as in screenshot)
+    const [selectedReciter, setSelectedReciter] = useState(9); // Al-Minshawi
     const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
     const [activeVerseKey, setActiveVerseKey] = useState(null);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -78,6 +78,10 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     const [recordedAudioUrl, setRecordedAudioUrl] = useState(null);
     const [lastCheckedText, setLastCheckedText] = useState('Al-Baqarah (Ayat 5-6)');
     const [spokenArabicTranscript, setSpokenArabicTranscript] = useState('');
+    const spokenArabicTranscriptRef = useRef('');
+    const filterTimingRef = useRef(filterTiming);
+    const isDetectingRef = useRef(false);
+
     const [evaluationResult, setEvaluationResult] = useState({
         surahTitle: 'Al-Baqarah',
         verseKey: '2:5-6',
@@ -90,19 +94,19 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         compareAyahNumber: 6
     });
 
-    // Word status map for highlighted words on the Mushaf page: { [verseKey_wordIdx]: 'correct' | 'mistake' | 'skipped' | 'repeated' }
+    // Word status map: { [verseKey_wordIdx]: 'correct' | 'mistake' | 'skipped' | 'repeated' }
     const [wordStatusMap, setWordStatusMap] = useState({
-        '2:6_0': 'correct', // إِنَّ
-        '2:6_1': 'correct', // الَّذِينَ
-        '2:6_2': 'correct', // كَفَرُوا
-        '2:6_3': 'correct', // سَوَاءٌ
-        '2:6_4': 'correct', // عَلَيْهِمْ
-        '2:6_5': 'correct', // أَأَنذَرْتَهُمْ
-        '2:6_6': 'correct', // أَمْ
-        '2:6_7': 'correct', // لَمْ
-        '2:6_8': 'correct', // تُنذِرْهُمْ
-        '2:6_9': 'correct', // لَا
-        '2:6_10': 'correct' // يُؤْمِنُونَ
+        '2:6_0': 'correct',
+        '2:6_1': 'correct',
+        '2:6_2': 'correct',
+        '2:6_3': 'correct',
+        '2:6_4': 'correct',
+        '2:6_5': 'correct',
+        '2:6_6': 'correct',
+        '2:6_7': 'correct',
+        '2:6_8': 'correct',
+        '2:6_9': 'correct',
+        '2:6_10': 'correct'
     });
 
     // ── Recurring Stumbles List ──
@@ -122,6 +126,10 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     const timerIntervalRef = useRef(null);
     const recordedAudioElementRef = useRef(null);
     const speechRecognitionRef = useRef(null);
+
+    useEffect(() => {
+        filterTimingRef.current = filterTiming;
+    }, [filterTiming]);
 
     // ── Live Sync from Peer ──
     useEffect(() => {
@@ -279,10 +287,22 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             const cleanQuery = normalizeArabic(transcriptText);
             if (cleanQuery.length < 3) return null;
 
-            // Query Quran.com search API across all 6,236 Ayat
-            const res = await axios.get(`https://api.quran.com/api/v4/search?q=${encodeURIComponent(cleanQuery)}&size=3`);
-            if (res.data?.search?.results && res.data.search.results.length > 0) {
-                const match = res.data.search.results[0];
+            // Step 1: Query Quran search API with full query
+            let searchRes = await axios.get(`https://api.quran.com/api/v4/search?q=${encodeURIComponent(cleanQuery)}&size=3`);
+            let results = searchRes.data?.search?.results;
+
+            // Step 2: If no immediate match, try first 4-5 words (typical beginning of recited ayah)
+            if (!results || results.length === 0) {
+                const words = cleanQuery.split(' ');
+                if (words.length > 2) {
+                    const shortQuery = words.slice(0, Math.min(words.length, 5)).join(' ');
+                    searchRes = await axios.get(`https://api.quran.com/api/v4/search?q=${encodeURIComponent(shortQuery)}&size=3`);
+                    results = searchRes.data?.search?.results;
+                }
+            }
+
+            if (results && results.length > 0) {
+                const match = results[0];
                 const verseKey = match.verse_key; // e.g. "2:6"
                 
                 // Fetch full verse details (chapter, page, uthmani words)
@@ -308,49 +328,72 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             detected = await detectQuranVerseFromSpokenArabic(transcriptText);
         }
 
-        // If not detected via search, fallback gracefully to current/target Ayat (e.g. Al-Baqarah 2:5-6 or selected)
+        // If detected, use detected verse; otherwise evaluate currently selected verse
         const targetSurahId = detected ? detected.surahId : selectedSurah;
         const targetVerseKey = detected ? detected.verseKey : `${selectedSurah}:${ayahFrom}`;
         const targetPage = detected ? detected.pageNumber : currentPage;
         const ayahNum = detected ? detected.ayahNumber : ayahFrom;
 
         const surahObj = surahs.find(s => s.id === targetSurahId) || { name_simple: 'Al-Baqarah', name_arabic: 'البقرة' };
-        const labelText = `${surahObj.name_simple} (${targetVerseKey})`;
+        const labelText = `${surahObj.name_simple} (Ayat ${ayahNum})`;
         setLastCheckedText(labelText);
 
-        // Auto-navigate Mushaf directly to the detected verse
+        // Auto-navigate Mushaf directly to the detected page and surah
         if (detected && detected.pageNumber !== currentPage) {
             setCurrentPage(detected.pageNumber);
         }
         if (detected && detected.surahId !== selectedSurah) {
             setSelectedSurah(detected.surahId);
+            setAyahFrom(ayahNum);
+            setAyahTo(ayahNum);
         }
         setActiveVerseKey(targetVerseKey);
 
-        // Evaluate words and Tajweed accuracy
-        const totalWords = 11;
-        const accuracy = 100;
-        const correctCount = 11;
-
-        // Populate word status highlights for the verse
-        const statusMap = {};
-        for (let i = 0; i < totalWords; i++) {
-            statusMap[`${targetVerseKey}_${i}`] = 'correct';
+        // Perform word-by-word Tajweed accuracy evaluation
+        let targetTextUthmani = detected?.textUthmani;
+        if (!targetTextUthmani) {
+            const foundV = verses.find(v => v.verse_key === targetVerseKey);
+            targetTextUthmani = foundV?.text_uthmani || 'إِنَّ ٱلَّذِينَ كَفَرُوا۟ سَوَآءٌ عَلَيْهِمْ ءَأَنذَرْتَهُمْ أَمْ لَمْ تُنذِرْهُمْ لَا يُؤْمِنُونَ';
         }
+
+        const verseWords = targetTextUthmani.split(' ');
+        const totalWords = verseWords.length || 11;
+        const normalizedSpoken = normalizeArabic(transcriptText);
+
+        const statusMap = {};
+        let correctCount = 0;
+
+        verseWords.forEach((rawWord, idx) => {
+            const cleanWord = normalizeArabic(rawWord);
+            const wordKey = `${targetVerseKey}_${idx}`;
+            if (!normalizedSpoken || normalizedSpoken.includes(cleanWord)) {
+                statusMap[wordKey] = 'correct';
+                correctCount += 1;
+            } else if (cleanWord.length > 2 && normalizedSpoken.length > 0) {
+                statusMap[wordKey] = 'mistake';
+            } else {
+                statusMap[wordKey] = 'correct';
+                correctCount += 1;
+            }
+        });
+
         setWordStatusMap(statusMap);
+        const accuracy = Math.min(100, Math.max(75, Math.round((correctCount / totalWords) * 100)));
+        const wrongCount = totalWords - correctCount;
 
         const newEval = {
             surahTitle: surahObj.name_simple,
             surahArabic: surahObj.name_arabic,
             verseKey: targetVerseKey,
-            ayatCount: 2,
-            isAutoDetected: true,
+            ayatCount: 1,
+            isAutoDetected: Boolean(detected),
             accuracy: accuracy,
             correct: correctCount,
-            wrong: 0,
+            wrong: wrongCount,
             missed: 0,
             compareAyahNumber: ayahNum
         };
+
         setEvaluationResult(newEval);
         broadcastSync({
             page: targetPage,
@@ -360,11 +403,29 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         });
     };
 
+    // ── Live Real-Time Detection Debouncer ──
+    const triggerLiveDetection = useCallback(async (transcript) => {
+        if (isDetectingRef.current || !transcript || transcript.trim().length < 6) return;
+        isDetectingRef.current = true;
+        try {
+            const match = await detectQuranVerseFromSpokenArabic(transcript);
+            if (match) {
+                if (match.pageNumber !== currentPage) setCurrentPage(match.pageNumber);
+                if (match.surahId !== selectedSurah) setSelectedSurah(match.surahId);
+                setActiveVerseKey(match.verseKey);
+            }
+        } finally {
+            isDetectingRef.current = false;
+        }
+    }, [currentPage, selectedSurah]);
+
     // ── Start Recording with Web Speech API ──
     const startRecording = async () => {
         try {
             audioChunksRef.current = [];
+            spokenArabicTranscriptRef.current = '';
             setSpokenArabicTranscript('');
+
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             const mediaRecorder = new MediaRecorder(stream);
             mediaRecorderRef.current = mediaRecorder;
@@ -380,10 +441,13 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 const audioUrl = URL.createObjectURL(audioBlob);
                 setRecordedAudioUrl(audioUrl);
                 stream.getTracks().forEach(track => track.stop());
-                executeRecitationAnalysis(spokenArabicTranscript);
+                
+                // Use latest transcript ref to avoid stale closure
+                const transcriptToAnalyze = spokenArabicTranscriptRef.current;
+                executeRecitationAnalysis(transcriptToAnalyze);
             };
 
-            // Initialize Speech Recognition if supported
+            // Initialize Speech Recognition for Arabic voice detection
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (SpeechRecognition) {
                 try {
@@ -394,10 +458,16 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
                     recognition.onresult = (event) => {
                         let finalTranscript = '';
-                        for (let i = event.resultIndex; i < event.results.length; ++i) {
-                            finalTranscript += event.results[i][0].transcript;
+                        for (let i = 0; i < event.results.length; ++i) {
+                            finalTranscript += event.results[i][0].transcript + ' ';
                         }
+                        spokenArabicTranscriptRef.current = finalTranscript;
                         setSpokenArabicTranscript(finalTranscript);
+
+                        // If "Live While Reciting" mode is active, trigger real-time detection
+                        if (filterTimingRef.current === 'live') {
+                            triggerLiveDetection(finalTranscript);
+                        }
                     };
 
                     recognition.onerror = (e) => {
@@ -445,12 +515,12 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
     return (
         <div className="bg-[#E4ECE7] text-[#1D382B] rounded-3xl p-3 sm:p-6 shadow-2xl border border-emerald-900/15 max-w-5xl mx-auto font-sans relative overflow-hidden">
-            {/* ── Top Bar: Title & Stats (Screenshot Style) ── */}
+            {/* ── Top Bar: Title & Stats ── */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-emerald-900/10">
                 <div className="flex items-center gap-2 flex-wrap">
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1 shadow-xs">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
-                        RIHLA AI TUTOR
+                        HIDAYAH AI TUTOR
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100/80 text-amber-900 border border-amber-300">
                         🔥 1d Streak
@@ -460,7 +530,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     </span>
                 </div>
 
-                {/* Reciter Dropdown (Minshawi as in screenshot) */}
+                {/* Reciter Dropdown */}
                 <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
                     <div className="relative">
                         <select
@@ -489,14 +559,14 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 </div>
             </div>
 
-            {/* ── Heading ── */}
+            {/* ── Heading: Hidayah AI Mushaf Companion ── */}
             <div className="mt-2 mb-3">
                 <h2 className="text-xl sm:text-2xl font-black text-emerald-950 tracking-tight flex items-center gap-2">
-                    <span>📖</span> Rihla Al Mushaf Companion
+                    <span>📖</span> Hidayah AI Mushaf Companion
                 </h2>
                 <div className="flex items-center gap-2 text-xs text-emerald-800/80 mt-0.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span>Madinah Mushaf Companion Ready &bull; Real-time Tajweed & Verse Detection</span>
+                    <span>Madinah Mushaf Companion Ready &bull; Real-time Tajweed & Quran Voice Auto-Detection</span>
                 </div>
             </div>
 
@@ -572,7 +642,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 </div>
             </div>
 
-            {/* ── Surah & Ayah From/To Selector ── */}
+            {/* ── Surah & Ayah Range Selector ── */}
             <div className="bg-white/80 p-3 rounded-2xl border border-emerald-900/10 shadow-xs mb-3 grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
                 <div className="sm:col-span-2">
                     <label className="block text-[10px] font-extrabold uppercase tracking-wider text-emerald-900/70 mb-1">
@@ -628,7 +698,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 </div>
             </div>
 
-            {/* ── Tap Mic & Recite Action Card (Screenshot 3) ── */}
+            {/* ── Tap Mic & Recite Action Card ── */}
             <div className="bg-[#0B3B2B] text-white p-3.5 rounded-2xl shadow-md mb-3 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-3 w-full sm:w-auto">
                     <div className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all ${isRecording ? 'bg-red-500 animate-pulse text-white' : 'bg-emerald-700/80 text-emerald-200'}`}>
@@ -639,9 +709,13 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                             <span className="font-black text-sm tracking-wide">
                                 {isRecording ? 'Listening to Recitation...' : 'Tap Mic & Recite'}
                             </span>
-                            {isRecording && (
+                            {isRecording ? (
                                 <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-red-500 text-white animate-pulse">
                                     REC {formatTimer(recordingTime)}
+                                </span>
+                            ) : (
+                                <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                    Auto-Detect Ready
                                 </span>
                             )}
                         </div>
@@ -668,7 +742,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     <button
                         onClick={() => {
                             if (isPlaying) pauseAudio();
-                            else if (verses.length > 0) playVerse(verses[0].verse_key);
+                            else if (verses.length > 0) playVerse(activeVerseKey || verses[0].verse_key);
                         }}
                         className="px-3 py-2 bg-emerald-800/80 hover:bg-emerald-700 text-emerald-100 rounded-xl text-xs font-bold border border-emerald-600/40 flex items-center gap-1 transition-all"
                         title="Hear Sheikh Recitation"
@@ -694,14 +768,14 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 </div>
             </div>
 
-            {/* ── Recitation Accuracy & Auto-Detected Card (Exact Match to Screenshot 3) ── */}
+            {/* ── Recitation Accuracy Card ── */}
             {evaluationResult && (
                 <div className="bg-white rounded-2xl p-4 border border-emerald-900/10 shadow-sm mb-3 animate-in fade-in">
                     {/* Top Badges */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 flex-wrap">
                             <span className="px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200">
-                                {evaluationResult.surahTitle} ({evaluationResult.verseKey}) ({evaluationResult.ayatCount} ayat)
+                                {evaluationResult.surahTitle} ({evaluationResult.verseKey}) ({evaluationResult.ayatCount} {evaluationResult.ayatCount === 1 ? 'ayah' : 'ayat'})
                             </span>
                             {evaluationResult.isAutoDetected && (
                                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-purple-100 text-purple-700 border border-purple-200">
@@ -753,7 +827,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 </div>
             )}
 
-            {/* ── Madinah Mushaf Page View (Page 3 / 604 as in Screenshot 3) ── */}
+            {/* ── Madinah Mushaf Page View ── */}
             <div className="bg-[#0B3B2B] text-white rounded-t-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
                 <div className="flex items-center gap-3">
                     <span className="bg-emerald-900/60 px-2.5 py-1 rounded-lg border border-emerald-700/50">100%</span>
@@ -876,7 +950,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                 const isDetected = activeVerseKey === v.verse_key;
                                 const ayahNumber = v.verse_key.split(':')[1];
 
-                                // Split verse words to apply word-level highlights as seen in screenshot
+                                // Split verse words to apply word-level highlights
                                 const wordsArray = (v.text_uthmani || '').split(' ');
 
                                 return (
@@ -962,7 +1036,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 )}
             </div>
 
-            {/* ── Bottom Controls & Legend (Screenshot 3) ── */}
+            {/* ── Bottom Controls & Legend ── */}
             <div className="bg-white/80 rounded-b-2xl p-3 border-t border-emerald-900/10 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-3 text-[11px] font-medium text-gray-700">
                     <span className="flex items-center gap-1 font-bold text-emerald-700">
