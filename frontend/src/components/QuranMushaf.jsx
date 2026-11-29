@@ -92,6 +92,17 @@ const scoreSearchMatch = (query, verseText) => {
     return matched / Math.max(qWords.length, 1);
 };
 
+// Clean recitation query by removing conversational prefixes, Isti'adhah and Basmalah
+const cleanRecitationQuery = (raw) => {
+    let clean = normalizeArabic(raw);
+    clean = clean.replace(/^(اعوذ بالله من الشيطان الرجيم|اعوذ بالله)\s*/, '');
+    const withoutBasmalah = clean.replace(/^بسم الله الرحمن الرحيم\s*/, '').trim();
+    if (withoutBasmalah.length > 2) {
+        return withoutBasmalah;
+    }
+    return clean;
+};
+
 const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => {
     // ── Navigation & Selection State ──
     const [surahs, setSurahs] = useState([]);
@@ -139,6 +150,17 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
     // Identified mistakes for explicit "show the place of mistake" listing
     const [detectedMistakesList, setDetectedMistakesList] = useState([]);
+
+    // Spoken transcript captured for display & audit
+    const [lastSpokenTranscript, setLastSpokenTranscript] = useState('');
+
+    // Recent Recitation Sessions history
+    const [recentSessions, setRecentSessions] = useState([
+        { id: 1, surahId: 112, surahName: 'Al-Ikhlas', ayatRange: '1-1', page: 604, accuracy: 100, words: '4/4', date: 'Just now' },
+        { id: 2, surahId: 2, surahName: 'Al-Baqarah', ayatRange: '6-6', page: 3, accuracy: 82, words: '9/11', date: '15 mins ago' },
+        { id: 3, surahId: 67, surahName: 'Al-Mulk', ayatRange: '1-1', page: 562, accuracy: 90, words: '9/10', date: '1 hr ago' },
+        { id: 4, surahId: 1, surahName: 'Al-Fatihah', ayatRange: '2-3', page: 1, accuracy: 100, words: '5/5', date: 'Yesterday' }
+    ]);
 
     // ── Recurring Stumbles List ──
     const [recurringStumbles] = useState([
@@ -295,27 +317,57 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         setAyahFrom(qp.from);
         setAyahTo(qp.to);
         setCurrentPage(qp.page);
-        broadcastSync({ page: qp.page, surah: qp.surah });
+        const vk = `${qp.surah}:${qp.from}`;
+        setActiveVerseKey(vk);
+        const sObj = surahs.find(item => item.id === qp.surah);
+        setLastCheckedText(`${sObj?.name_simple || qp.label} (Ayat ${qp.range}) - Ready to recite`);
+        broadcastSync({ page: qp.page, surah: qp.surah, activeVerseKey: vk });
     };
 
     // ── Surah selector change ──
-    const handleSurahChange = (e) => {
+    const handleSurahChange = async (e) => {
         const sid = Number(e.target.value);
         setSelectedSurah(sid);
+        setAyahFrom(1);
+        setAyahTo(1);
+        const targetVerseKey = `${sid}:1`;
+        setActiveVerseKey(targetVerseKey);
+        try {
+            const vRes = await axios.get(`https://api.quran.com/api/v4/verses/by_key/${targetVerseKey}?fields=page_number`);
+            if (vRes.data?.verse?.page_number) {
+                const p = vRes.data.verse.page_number;
+                setCurrentPage(p);
+                const sObj = surahs.find(item => item.id === sid);
+                setLastCheckedText(`${sObj?.name_simple || 'Surah'} (Ayah 1) - Selected to recite`);
+                broadcastSync({ page: p, surah: sid, activeVerseKey: targetVerseKey });
+                return;
+            }
+        } catch (_e) {}
         const s = surahs.find(item => item.id === sid);
         if (s && s.pages && s.pages[0]) {
             setCurrentPage(s.pages[0]);
-            setAyahFrom(1);
-            setAyahTo(Math.min(s.verses_count, 7));
-            broadcastSync({ page: s.pages[0], surah: sid });
+            broadcastSync({ page: s.pages[0], surah: sid, activeVerseKey: targetVerseKey });
         }
     };
 
-    const handleOpenInMushaf = () => {
+    const handleOpenInMushaf = async () => {
+        const targetVerseKey = `${selectedSurah}:${ayahFrom}`;
+        setActiveVerseKey(targetVerseKey);
+        try {
+            const vRes = await axios.get(`https://api.quran.com/api/v4/verses/by_key/${targetVerseKey}?fields=page_number`);
+            if (vRes.data?.verse?.page_number) {
+                const p = vRes.data.verse.page_number;
+                setCurrentPage(p);
+                const sObj = surahs.find(item => item.id === selectedSurah);
+                setLastCheckedText(`${sObj?.name_simple || 'Surah'} (Ayah ${ayahFrom}) - Selected to recite`);
+                broadcastSync({ page: p, surah: selectedSurah, activeVerseKey: targetVerseKey });
+                return;
+            }
+        } catch (_e) {}
         const s = surahs.find(item => item.id === selectedSurah);
-        if (s && s.pages) {
+        if (s && s.pages && s.pages[0]) {
             setCurrentPage(s.pages[0]);
-            broadcastSync({ page: s.pages[0], surah: selectedSurah });
+            broadcastSync({ page: s.pages[0], surah: selectedSurah, activeVerseKey: targetVerseKey });
         }
     };
 
@@ -323,11 +375,11 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     const detectQuranVerseFromSpokenArabic = async (transcriptText) => {
         if (!transcriptText || transcriptText.trim().length === 0) return null;
         try {
-            const cleanQuery = normalizeArabic(transcriptText);
+            const cleanQuery = cleanRecitationQuery(transcriptText);
             if (cleanQuery.length < 3) return null;
 
             // Step 1: Global search query across all 6,236 verses
-            let searchRes = await axios.get(`https://api.quran.com/api/v4/search?q=${encodeURIComponent(cleanQuery)}&size=6`);
+            let searchRes = await axios.get(`https://api.quran.com/api/v4/search?q=${encodeURIComponent(cleanQuery)}&size=8`);
             let results = searchRes.data?.search?.results;
 
             // Step 2: If no immediate results, query using the first 3-5 words
@@ -335,7 +387,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 const words = cleanQuery.split(' ').filter(Boolean);
                 if (words.length > 2) {
                     const shortQuery = words.slice(0, Math.min(words.length, 4)).join(' ');
-                    searchRes = await axios.get(`https://api.quran.com/api/v4/search?q=${encodeURIComponent(shortQuery)}&size=6`);
+                    searchRes = await axios.get(`https://api.quran.com/api/v4/search?q=${encodeURIComponent(shortQuery)}&size=8`);
                     results = searchRes.data?.search?.results;
                 }
             }
@@ -353,18 +405,20 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     }
                 }
 
-                const verseKey = bestMatch.verse_key; // e.g. "67:1" or "112:1" or "2:6"
-                
-                // Fetch full verse details (chapter, exact page number, uthmani text)
-                const verseRes = await axios.get(`https://api.quran.com/api/v4/verses/by_key/${verseKey}?fields=text_uthmani,chapter_id,page_number`);
-                const verseData = verseRes.data.verse;
-                return {
-                    verseKey,
-                    surahId: Number(verseKey.split(':')[0]),
-                    ayahNumber: Number(verseKey.split(':')[1]),
-                    pageNumber: verseData.page_number,
-                    textUthmani: verseData.text_uthmani
-                };
+                if (highestScore >= 0.35 || results.length === 1) {
+                    const verseKey = bestMatch.verse_key; // e.g. "67:1" or "112:1" or "2:6"
+                    
+                    // Fetch full verse details (chapter, exact page number, uthmani text)
+                    const verseRes = await axios.get(`https://api.quran.com/api/v4/verses/by_key/${verseKey}?fields=text_uthmani,chapter_id,page_number`);
+                    const verseData = verseRes.data.verse;
+                    return {
+                        verseKey,
+                        surahId: Number(verseKey.split(':')[0]),
+                        ayahNumber: Number(verseKey.split(':')[1]),
+                        pageNumber: verseData.page_number,
+                        textUthmani: verseData.text_uthmani
+                    };
+                }
             }
         } catch (err) {
             console.warn('Global Quran verse search error:', err);
@@ -375,21 +429,34 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     // ── Recitation Analysis & Error Place Highlighting ──
     const executeRecitationAnalysis = async (transcriptText = '') => {
         setIsAnalyzing(true);
+        setLastSpokenTranscript(transcriptText);
         try {
             let detected = null;
-            if (transcriptText && transcriptText.trim().length > 0) {
+            // Only perform auto-detection if autoDetect is enabled AND transcript has content
+            if (autoDetect && transcriptText && transcriptText.trim().length > 0) {
                 detected = await detectQuranVerseFromSpokenArabic(transcriptText);
             }
 
-            // If auto-detection succeeded, jump to the exact detected Surah and Page!
-            // If transcript was empty/silent, analyze currently selected or active verse
+            // Target verse resolution:
+            // 1. If detected globally -> use detected verse & page
+            // 2. Otherwise -> use the user's selected/active particular verse!
             const targetSurahId = detected ? detected.surahId : selectedSurah;
             const targetVerseKey = detected ? detected.verseKey : (activeVerseKey || `${selectedSurah}:${ayahFrom}`);
-            const targetPage = detected ? detected.pageNumber : currentPage;
+            let targetPage = detected ? detected.pageNumber : currentPage;
             const ayahNum = detected ? detected.ayahNumber : Number(targetVerseKey.split(':')[1] || 1);
 
+            // If not detected, ensure we navigate to the exact page of targetVerseKey
+            if (!detected && targetVerseKey) {
+                try {
+                    const pageLookup = await axios.get(`https://api.quran.com/api/v4/verses/by_key/${targetVerseKey}?fields=page_number`);
+                    if (pageLookup.data?.verse?.page_number) {
+                        targetPage = pageLookup.data.verse.page_number;
+                    }
+                } catch (_e) {}
+            }
+
             const surahObj = surahs.find(s => s.id === targetSurahId) || { name_simple: 'Surah', name_arabic: 'سورة' };
-            const labelText = `${surahObj.name_simple} (Ayah ${ayahNum}) ${detected ? '✨ Auto-Detected' : ''}`;
+            const labelText = `${surahObj.name_simple} (Ayah ${ayahNum}) ${detected ? '✨ Auto-Detected' : '🎯 Selected Verse'}`;
             setLastCheckedText(labelText);
 
             // Navigate Mushaf directly to the exact page of this verse
@@ -422,7 +489,8 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             // Word-by-word comparison and error detection
             const verseWords = (targetTextUthmani || '').split(' ').filter(Boolean);
             const totalWords = Math.max(verseWords.length, 1);
-            const normalizedSpokenWords = normalizeArabic(transcriptText).split(' ').filter(Boolean);
+            const cleanSpoken = cleanRecitationQuery(transcriptText);
+            const normalizedSpokenWords = cleanSpoken.split(' ').filter(Boolean);
 
             const statusMap = {};
             const mistakesList = [];
@@ -492,6 +560,19 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             setWordStatusMap(statusMap);
             setDetectedMistakesList(mistakesList);
             setEvaluationResult(newEval);
+
+            // Record in Recent Sessions history
+            const newSession = {
+                id: Date.now(),
+                surahId: targetSurahId,
+                surahName: surahObj.name_simple,
+                ayatRange: `${ayahNum}-${ayahNum}`,
+                page: targetPage,
+                accuracy: accuracy,
+                words: `${correctCount}/${totalWords}`,
+                date: 'Just now'
+            };
+            setRecentSessions(prev => [newSession, ...prev.slice(0, 9)]);
 
             // Broadcast real-time sync to peer board (Student or Tutor)
             broadcastSync({
@@ -843,9 +924,13 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                             )}
                         </div>
                         <p className="text-[11px] text-emerald-200/80 font-medium">
-                            {spokenArabicTranscript && isRecording
-                                ? `🎙️ Hearing: "${spokenArabicTranscript.slice(-45)}"`
-                                : `Recite any verse from all 114 Surahs. Last: ${lastCheckedText}`}
+                            {isRecording && spokenArabicTranscript
+                                ? `🎙️ Live Hearing: "${spokenArabicTranscript.slice(-45)}"`
+                                : lastSpokenTranscript
+                                ? `🎙️ Recognized: "${lastSpokenTranscript.slice(0, 50)}${lastSpokenTranscript.length > 50 ? '...' : ''}"`
+                                : autoDetect
+                                ? `Auto-detects any verse from all 114 Surahs. Target: ${lastCheckedText}`
+                                : `Targeting selected Ayah: ${lastCheckedText}`}
                         </p>
                     </div>
                 </div>
@@ -935,6 +1020,16 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                             </span>
                         </h3>
                     </div>
+
+                    {/* Live Recognized Spoken Text */}
+                    {lastSpokenTranscript && (
+                        <div className="mb-3 px-3.5 py-2 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-emerald-900 shrink-0">🎙️ Spoken Words Heard:</span>
+                            <span className="text-xs sm:text-sm font-arabic font-bold text-emerald-950 truncate dir-rtl" style={{ direction: 'rtl' }}>
+                                "{lastSpokenTranscript}"
+                            </span>
+                        </div>
+                    )}
 
                     {/* ── Explicit Mistake Locations Breakdown (Show The Place) ── */}
                     {detectedMistakesList.length > 0 && (
@@ -1124,9 +1219,17 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                             onClick={() => {
                                                 if (isBlurred) {
                                                     setUnblurredVerses(prev => ({ ...prev, [v.verse_key]: true }));
-                                                } else {
-                                                    playVerse(v.verse_key);
                                                 }
+                                                const vk = v.verse_key;
+                                                setActiveVerseKey(vk);
+                                                const sid = Number(vk.split(':')[0]);
+                                                const anum = Number(vk.split(':')[1]);
+                                                setSelectedSurah(sid);
+                                                setAyahFrom(anum);
+                                                setAyahTo(anum);
+                                                const sObj = surahs.find(item => item.id === sid);
+                                                setLastCheckedText(`${sObj?.name_simple || 'Surah'} (Ayah ${anum}) - Selected to recite`);
+                                                playVerse(vk);
                                             }}
                                             className={`inline-block mx-1 px-1.5 rounded-xl cursor-pointer transition-all duration-200 relative ${
                                                 isDetected
@@ -1279,6 +1382,76 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                             </span>
                             <span>{stumble.word}</span>
                         </button>
+                    ))}
+                </div>
+            </div>
+
+            {/* ── Recent Hidayah AI Sessions ── */}
+            <div className="bg-white/90 rounded-2xl p-3.5 border border-emerald-900/10 shadow-xs mt-3">
+                <div className="flex items-center justify-between mb-2.5">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-emerald-950">
+                        <span>🕒</span>
+                        <span>Recent Hidayah AI Sessions</span>
+                    </div>
+                    <span className="text-[10px] text-gray-500 font-medium">History of evaluated recitations</span>
+                </div>
+
+                <div className="space-y-2">
+                    {recentSessions.map((session) => (
+                        <div
+                            key={session.id}
+                            className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-slate-50/80 hover:bg-emerald-50/50 rounded-xl border border-gray-200 transition-all text-xs"
+                        >
+                            <div className="flex items-center gap-2.5">
+                                <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${
+                                    session.accuracy >= 80 ? 'bg-emerald-100 text-emerald-800' :
+                                    session.accuracy >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'
+                                }`}>
+                                    {session.accuracy}%
+                                </span>
+                                <div>
+                                    <div className="font-bold text-gray-900">
+                                        Surah #{session.surahId} ({session.surahName}) (Ayat {session.ayatRange})
+                                    </div>
+                                    <div className="text-[10px] text-gray-500 font-medium">
+                                        Page {session.page} &bull; {session.date}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                <span className="text-[11px] font-mono font-bold text-gray-600">
+                                    {session.words} words
+                                </span>
+                                <button
+                                    onClick={() => {
+                                        setCurrentPage(session.page);
+                                        setSelectedSurah(session.surahId);
+                                        const firstAyah = session.ayatRange.split('-')[0];
+                                        setActiveVerseKey(`${session.surahId}:${firstAyah}`);
+                                        broadcastSync({ page: session.page, surah: session.surahId, activeVerseKey: `${session.surahId}:${firstAyah}` });
+                                    }}
+                                    className="px-2.5 py-1 bg-white hover:bg-gray-100 border border-gray-300 text-gray-700 rounded-lg text-[11px] font-bold flex items-center gap-1 shadow-2xs"
+                                >
+                                    📖 View
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setCurrentPage(session.page);
+                                        setSelectedSurah(session.surahId);
+                                        const firstAyah = session.ayatRange.split('-')[0];
+                                        setActiveVerseKey(`${session.surahId}:${firstAyah}`);
+                                        setAyahFrom(Number(firstAyah));
+                                        setAyahTo(Number(firstAyah));
+                                        broadcastSync({ page: session.page, surah: session.surahId, activeVerseKey: `${session.surahId}:${firstAyah}` });
+                                        startRecording();
+                                    }}
+                                    className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 shadow-2xs"
+                                >
+                                    🔁 Re-drill
+                                </button>
+                            </div>
+                        </div>
                     ))}
                 </div>
             </div>
