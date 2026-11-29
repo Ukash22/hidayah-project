@@ -858,42 +858,6 @@ const ExcalidrawWhiteboard = ({
         }
     }, [role]);
 
-    const handleInsertQuranAyah = useCallback(({ text, surahName, verseKey }) => {
-        const api = excalidrawAPIRef.current;
-        if (!api) return;
-        const elements = api.getSceneElements();
-        const id = "ayah-" + Math.random().toString(36).substr(2, 9);
-        const ayahText = `${text}\n\n— [${surahName || 'Surah'} : Ayah ${verseKey}]`;
-        const newElement = {
-            id,
-            type: "text",
-            x: 80,
-            y: 100,
-            width: 650,
-            height: 140,
-            text: ayahText,
-            fontSize: 28,
-            fontFamily: 1,
-            textAlign: "center",
-            verticalAlign: "middle",
-            strokeColor: "#0f172a",
-            backgroundColor: "transparent",
-            fillStyle: "hachure",
-            strokeWidth: 2,
-            strokeStyle: "solid",
-            roughness: 0,
-            opacity: 100,
-            groupIds: [],
-            version: 1,
-            versionNonce: Math.floor(Math.random() * 100000000),
-            isDeleted: false,
-            updated: Date.now(),
-        };
-        api.updateScene({ elements: [...elements, newElement] });
-        handleToggleQuranMushaf(false);
-        toast.success(`Ayah ${verseKey} placed on whiteboard!`);
-    }, [handleToggleQuranMushaf, toast]);
-
     // Auto-select Pen tool for tutors on mount — use ref so no extra render dep
     useEffect(() => {
         if (!excalidrawAPIRef.current) return;
@@ -1178,7 +1142,6 @@ const ExcalidrawWhiteboard = ({
                 <div className="fixed inset-0 z-[6000] flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
                     <div className="relative w-full max-w-5xl max-h-[92vh] overflow-y-auto bg-transparent rounded-3xl shadow-2xl custom-scrollbar">
                         <QuranMushaf 
-                            onInsertToBoard={handleInsertQuranAyah}
                             onClose={() => handleToggleQuranMushaf(false)}
                             isTutor={role === 'TUTOR' || role === 'ADMIN'}
                             syncedState={syncedQuranState}
