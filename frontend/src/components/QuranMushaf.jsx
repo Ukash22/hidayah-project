@@ -103,6 +103,70 @@ const cleanRecitationQuery = (raw) => {
     return clean;
 };
 
+// HTML-aware splitter for text_uthmani_tajweed so word indices match evaluation 1:1
+const splitTajweedIntoWords = (tajweedHtml) => {
+    if (!tajweedHtml) return [];
+    const cleaned = tajweedHtml.replace(/<span class=end>.*?<\/span>/g, '').trim();
+    const words = [];
+    let current = '';
+    const stack = [];
+    let i = 0;
+    while (i < cleaned.length) {
+        if (cleaned[i] === '<') {
+            const closeIdx = cleaned.indexOf('>', i);
+            if (closeIdx !== -1) {
+                const tag = cleaned.slice(i, closeIdx + 1);
+                if (tag.startsWith('</')) {
+                    stack.pop();
+                } else if (!tag.endsWith('/>')) {
+                    stack.push(tag);
+                }
+                current += tag;
+                i = closeIdx + 1;
+                continue;
+            }
+        }
+        if (cleaned[i] === ' ') {
+            if (current.replace(/<[^>]+>/g, '').trim().length > 0) {
+                for (let s = stack.length - 1; s >= 0; s--) {
+                    current += '</tajweed>';
+                }
+                words.push(current);
+                current = stack.join('');
+            }
+            i++;
+            continue;
+        }
+        current += cleaned[i];
+        i++;
+    }
+    if (current.replace(/<[^>]+>/g, '').trim().length > 0) {
+        for (let s = stack.length - 1; s >= 0; s--) {
+            current += '</tajweed>';
+        }
+        words.push(current);
+    }
+    return words;
+};
+
+// Unified word list extractor returning { html, plain }[] for consistent indexing
+const getVerseWords = (verseObj) => {
+    if (!verseObj) return [];
+    if (verseObj.text_uthmani_tajweed) {
+        const tWords = splitTajweedIntoWords(verseObj.text_uthmani_tajweed);
+        if (tWords.length > 0) {
+            return tWords.map(html => ({
+                html,
+                plain: html.replace(/<[^>]+>/g, '')
+            }));
+        }
+    }
+    return (verseObj.text_uthmani || '')
+        .split(' ')
+        .filter(w => Boolean(w) && !/^[\u06D6-\u06ED]+$/.test(w))
+        .map(w => ({ html: w, plain: w }));
+};
+
 const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => {
     // ── Navigation & Selection State ──
     const [surahs, setSurahs] = useState([]);
@@ -113,11 +177,14 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     const [verses, setVerses] = useState([]);
     const [loading, setLoading] = useState(false);
 
-    // ── Reading Modes & Timing ──
-    const [readingMode, setReadingMode] = useState('blurred'); // 'visible' | 'blurred'
+    // ── Reading Modes, Tajweed & Timing ──
+    const [readingMode, setReadingMode] = useState('visible'); // 'visible' | 'blurred'
     const [unblurredVerses, setUnblurredVerses] = useState({});
     const [filterTiming, setFilterTiming] = useState('after'); // 'after' | 'live'
     const [autoDetect, setAutoDetect] = useState(true);
+    const [tajweedEnabled, setTajweedEnabled] = useState(true);
+    const [showColorGuide, setShowColorGuide] = useState(false);
+    const [zoomLevel, setZoomLevel] = useState(100);
 
     // ── Reciter & Playback ──
     const [selectedReciter, setSelectedReciter] = useState(9); // Al-Minshawi
@@ -139,8 +206,10 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     const [lastCheckedText, setLastCheckedText] = useState('Ready to recite any Surah & Ayah');
     const [spokenArabicTranscript, setSpokenArabicTranscript] = useState('');
     const spokenArabicTranscriptRef = useRef('');
+    const accumulatedFinalRef = useRef('');
     const filterTimingRef = useRef(filterTiming);
     const isDetectingRef = useRef(false);
+    const speechSupported = typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
 
     // Evaluation results
     const [evaluationResult, setEvaluationResult] = useState(null);
@@ -245,13 +314,13 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         const fetchPageVerses = async () => {
             setLoading(true);
             try {
-                const url = `https://api.quran.com/api/v4/verses/by_page/${currentPage}?translations=${selectedTranslationId}&fields=text_uthmani,words`;
+                const url = `https://api.quran.com/api/v4/verses/by_page/${currentPage}?translations=${selectedTranslationId}&fields=text_uthmani,text_uthmani_tajweed,words`;
                 const res = await axios.get(url);
                 if (isMounted) {
                     const fetchedVerses = res.data.verses || [];
                     setVerses(fetchedVerses);
                     
-                    if (fetchedVerses.length > 0) {
+                    if (fetchedVerses.length > 0 && !activeVerseKey) {
                         const chapterId = Number(fetchedVerses[0].verse_key.split(':')[0]);
                         if (chapterId !== selectedSurah) {
                             setSelectedSurah(chapterId);
@@ -408,15 +477,16 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 if (highestScore >= 0.35 || results.length === 1) {
                     const verseKey = bestMatch.verse_key; // e.g. "67:1" or "112:1" or "2:6"
                     
-                    // Fetch full verse details (chapter, exact page number, uthmani text)
-                    const verseRes = await axios.get(`https://api.quran.com/api/v4/verses/by_key/${verseKey}?fields=text_uthmani,chapter_id,page_number`);
+                    // Fetch full verse details (chapter, exact page number, uthmani & tajweed text)
+                    const verseRes = await axios.get(`https://api.quran.com/api/v4/verses/by_key/${verseKey}?fields=text_uthmani,text_uthmani_tajweed,chapter_id,page_number`);
                     const verseData = verseRes.data.verse;
                     return {
                         verseKey,
                         surahId: Number(verseKey.split(':')[0]),
                         ayahNumber: Number(verseKey.split(':')[1]),
                         pageNumber: verseData.page_number,
-                        textUthmani: verseData.text_uthmani
+                        textUthmani: verseData.text_uthmani,
+                        textTajweed: verseData.text_uthmani_tajweed
                     };
                 }
             }
@@ -470,25 +540,28 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             }
             setActiveVerseKey(targetVerseKey);
 
-            // Fetch or resolve exact Uthmani text of the verse
-            let targetTextUthmani = detected?.textUthmani;
-            if (!targetTextUthmani) {
+            // Fetch or resolve exact Uthmani & Tajweed text of the verse
+            let targetVerseObj = detected ? {
+                text_uthmani: detected.textUthmani,
+                text_uthmani_tajweed: detected.textTajweed
+            } : null;
+            if (!targetVerseObj?.text_uthmani) {
                 const foundV = verses.find(v => v.verse_key === targetVerseKey);
                 if (foundV) {
-                    targetTextUthmani = foundV.text_uthmani;
+                    targetVerseObj = foundV;
                 } else {
                     try {
-                        const vRes = await axios.get(`https://api.quran.com/api/v4/verses/by_key/${targetVerseKey}?fields=text_uthmani`);
-                        targetTextUthmani = vRes.data?.verse?.text_uthmani;
+                        const vRes = await axios.get(`https://api.quran.com/api/v4/verses/by_key/${targetVerseKey}?fields=text_uthmani,text_uthmani_tajweed`);
+                        targetVerseObj = vRes.data?.verse || { text_uthmani: '' };
                     } catch (_e) {
-                        targetTextUthmani = '';
+                        targetVerseObj = { text_uthmani: '' };
                     }
                 }
             }
 
-            // Word-by-word comparison and error detection
-            const verseWords = (targetTextUthmani || '').split(' ').filter(Boolean);
-            const totalWords = Math.max(verseWords.length, 1);
+            // Word-by-word comparison and error detection (using unified Tajweed-aligned word list)
+            const verseWordObjs = getVerseWords(targetVerseObj);
+            const totalWords = Math.max(verseWordObjs.length, 1);
             const cleanSpoken = cleanRecitationQuery(transcriptText);
             const normalizedSpokenWords = cleanSpoken.split(' ').filter(Boolean);
 
@@ -498,7 +571,8 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             let wrongCount = 0;
             let skippedCount = 0;
 
-            verseWords.forEach((rawWord, idx) => {
+            verseWordObjs.forEach((wordObj, idx) => {
+                const rawWord = wordObj.plain;
                 const cleanWord = normalizeArabic(rawWord);
                 const wordKey = `${targetVerseKey}_${idx}`;
 
@@ -603,15 +677,18 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 }
                 setActiveVerseKey(match.verseKey);
 
-                // Live word-by-word highlight while reciting
-                const verseWords = (match.textUthmani || '').split(' ').filter(Boolean);
+                // Live word-by-word highlight while reciting (Tajweed-aligned indices)
+                const verseWordObjs = getVerseWords({
+                    text_uthmani: match.textUthmani,
+                    text_uthmani_tajweed: match.textTajweed
+                });
                 const cleanSpoken = cleanRecitationQuery(transcript);
                 const spokenWords = cleanSpoken.split(' ').filter(Boolean);
 
-                if (verseWords.length > 0 && spokenWords.length > 0) {
+                if (verseWordObjs.length > 0 && spokenWords.length > 0) {
                     const liveStatus = {};
-                    verseWords.forEach((rawWord, idx) => {
-                        const cleanWord = normalizeArabic(rawWord);
+                    verseWordObjs.forEach((wordObj, idx) => {
+                        const cleanWord = normalizeArabic(wordObj.plain);
                         const wordKey = `${match.verseKey}_${idx}`;
                         let maxSim = 0;
                         for (const sw of spokenWords) {
@@ -638,27 +715,62 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         }
     }, [currentPage, selectedSurah, broadcastSync]);
 
-    // ── Start Recording with Web Speech API ──
+    // ── Clear & Recite Again (Full Reset) ──
+    const handleClearAndReciteAgain = (shouldStartRecording = false) => {
+        pauseAudio();
+        setWordStatusMap({});
+        setDetectedMistakesList([]);
+        setEvaluationResult(null);
+        setRecordedAudioUrl(null);
+        setLastSpokenTranscript('');
+        setSpokenArabicTranscript('');
+        spokenArabicTranscriptRef.current = '';
+        accumulatedFinalRef.current = '';
+        setActiveVerseKey(null);
+        setLastCheckedText('Ready to recite any Surah & Ayah');
+        broadcastSync({
+            activeVerseKey: null,
+            evaluationResult: null,
+            wordStatusMap: {},
+            detectedMistakesList: []
+        });
+        if (shouldStartRecording) {
+            setTimeout(() => startRecording(), 120);
+        }
+    };
+
+    // ── Start Recording with Mobile-Safe MediaRecorder & Web Speech API ──
     const startRecording = async () => {
         try {
             audioChunksRef.current = [];
             spokenArabicTranscriptRef.current = '';
+            accumulatedFinalRef.current = '';
             setSpokenArabicTranscript('');
+            setLastSpokenTranscript('');
             setIsAnalyzing(false);
             setDetectedMistakesList([]);
 
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const mediaRecorder = new MediaRecorder(stream);
+
+            // Pick MIME type supported on Desktop Chrome, Android WebView & iOS Safari
+            let mimeType = '';
+            if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
+                if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mimeType = 'audio/webm;codecs=opus';
+                else if (MediaRecorder.isTypeSupported('audio/webm')) mimeType = 'audio/webm';
+                else if (MediaRecorder.isTypeSupported('audio/mp4')) mimeType = 'audio/mp4';
+            }
+            const mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
             mediaRecorderRef.current = mediaRecorder;
 
             mediaRecorder.ondataavailable = (event) => {
-                if (event.data.size > 0) {
+                if (event.data && event.data.size > 0) {
                     audioChunksRef.current.push(event.data);
                 }
             };
 
             mediaRecorder.onstop = () => {
-                const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+                const blobType = mediaRecorder.mimeType || mimeType || 'audio/mp4';
+                const audioBlob = new Blob(audioChunksRef.current, { type: blobType });
                 const audioUrl = URL.createObjectURL(audioBlob);
                 setRecordedAudioUrl(audioUrl);
                 stream.getTracks().forEach(track => track.stop());
@@ -679,17 +791,29 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     recognition.continuous = true;
                     recognition.interimResults = true;
 
+                    let latestSessionFinal = '';
+
                     recognition.onresult = (event) => {
-                        let finalTranscript = '';
+                        let sessionFinal = '';
+                        let sessionInterim = '';
                         for (let i = 0; i < event.results.length; ++i) {
-                            finalTranscript += event.results[i][0].transcript + ' ';
+                            const txt = event.results[i][0].transcript;
+                            if (event.results[i].isFinal) {
+                                sessionFinal += txt + ' ';
+                            } else {
+                                sessionInterim += txt + ' ';
+                            }
                         }
-                        spokenArabicTranscriptRef.current = finalTranscript;
-                        setSpokenArabicTranscript(finalTranscript);
+                        latestSessionFinal = sessionFinal;
+                        const fullTranscript = (accumulatedFinalRef.current + ' ' + sessionFinal + ' ' + sessionInterim)
+                            .replace(/\s+/g, ' ')
+                            .trim();
+                        spokenArabicTranscriptRef.current = fullTranscript;
+                        setSpokenArabicTranscript(fullTranscript);
 
                         // If "Live While Reciting" mode is active, trigger real-time detection
                         if (filterTimingRef.current === 'live') {
-                            triggerLiveDetection(finalTranscript);
+                            triggerLiveDetection(fullTranscript);
                         }
                     };
 
@@ -697,8 +821,12 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                         console.warn('Speech recognition warning:', e);
                     };
 
-                    // Auto-restart recognition if it terminates early during active recording
+                    // Accumulate finalized words & auto-restart on mobile browsers
                     recognition.onend = () => {
+                        if (latestSessionFinal.trim()) {
+                            accumulatedFinalRef.current = (accumulatedFinalRef.current + ' ' + latestSessionFinal).trim();
+                            latestSessionFinal = '';
+                        }
                         if (isRecordingRef.current) {
                             try { recognition.start(); } catch (_e) {}
                         }
@@ -711,7 +839,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 }
             }
 
-            mediaRecorder.start();
+            mediaRecorder.start(250);
             setIsRecording(true);
             isRecordingRef.current = true;
             setRecordingTime(0);
@@ -721,7 +849,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             }, 1000);
         } catch (err) {
             console.error('Failed to open microphone:', err);
-            alert('Could not access microphone. Please ensure microphone permissions are granted in your browser.');
+            alert('Could not access microphone. Please ensure microphone permissions are granted in your browser or app settings.');
         }
     };
 
@@ -1139,15 +1267,83 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 </div>
             )}
 
+            {/* ── Tajweed Color Rules CSS (Matching Madinah Color-Coded Mushaf) ── */}
+            <style>{`
+                .tajweed-active tajweed.ghunnah,
+                .tajweed-active tajweed.ikhafa,
+                .tajweed-active tajweed.ikhafa_shafawi,
+                .tajweed-active tajweed.idgham_ghunnah,
+                .tajweed-active tajweed.iqlab { color: #16a34a; font-weight: 700; }
+                .tajweed-active tajweed.madda_normal,
+                .tajweed-active tajweed.madda_permissible,
+                .tajweed-active tajweed.madda_obligatory,
+                .tajweed-active tajweed.madda_necessary { color: #dc2626; font-weight: 700; }
+                .tajweed-active tajweed.qalaqah { color: #0284c7; font-weight: 700; }
+                .tajweed-active tajweed.ham_wasl,
+                .tajweed-active tajweed.laam_shamsiyah,
+                .tajweed-active tajweed.slnt,
+                .tajweed-active tajweed.idgham_wo_ghunnah,
+                .tajweed-active tajweed.idgham_mutajanisayn,
+                .tajweed-active tajweed.idgham_mutaqaribayn { color: #94a3b8; }
+                .tajweed-mistake tajweed { color: #b91c1c !important; }
+            `}</style>
+
             {/* ── Madinah Mushaf Page View ── */}
-            <div className="bg-[#0B3B2B] text-white rounded-t-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-                <div className="flex items-center gap-3">
-                    <span className="bg-emerald-900/60 px-2.5 py-1 rounded-lg border border-emerald-700/50">100%</span>
-                    <span className="px-2 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-lg text-[10px]">
-                        ★ Tajweed: Included
-                    </span>
+            <div className="bg-[#0B3B2B] text-white rounded-t-2xl px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold relative">
+                <div className="flex items-center gap-2 flex-wrap">
+                    {/* Zoom Controls */}
+                    <div className="flex items-center gap-1 bg-emerald-900/60 px-2 py-1 rounded-lg border border-emerald-700/50 text-[11px]">
+                        <button
+                            onClick={() => setZoomLevel(z => Math.max(80, z - 10))}
+                            className="px-1 hover:text-emerald-300 touch-manipulation"
+                            title="Zoom Out"
+                        >
+                            −
+                        </button>
+                        <span className="font-mono">{zoomLevel}%</span>
+                        <button
+                            onClick={() => setZoomLevel(z => Math.min(140, z + 10))}
+                            className="px-1 hover:text-emerald-300 touch-manipulation"
+                            title="Zoom In"
+                        >
+                            +
+                        </button>
+                    </div>
+
+                    {/* Tajweed Toggle Pill */}
+                    <button
+                        onClick={() => setTajweedEnabled(prev => !prev)}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-black border transition-all touch-manipulation ${
+                            tajweedEnabled
+                                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-xs'
+                                : 'bg-emerald-900/60 text-emerald-200 border-emerald-700/50'
+                        }`}
+                    >
+                        ★ Tajweed: {tajweedEnabled ? 'Included' : 'Off'}
+                    </button>
+
+                    {/* Color Guide Dropdown Trigger */}
+                    <div className="relative">
+                        <button
+                            onClick={() => setShowColorGuide(prev => !prev)}
+                            className="px-2.5 py-1 bg-emerald-900/70 hover:bg-emerald-800 text-emerald-100 border border-emerald-700/60 rounded-lg text-[10px] flex items-center gap-1 touch-manipulation"
+                        >
+                            <span>🎨 Color Guide</span>
+                            <span>▾</span>
+                        </button>
+                        {showColorGuide && (
+                            <div className="absolute left-0 top-full mt-1.5 w-60 bg-white text-slate-900 rounded-xl shadow-xl border border-emerald-900/15 p-3 z-30 text-[11px] space-y-1.5">
+                                <div className="font-black text-emerald-950 border-b border-gray-100 pb-1">Tajweed Color Key</div>
+                                <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-[#dc2626]"></span><span><b>Red:</b> Madd (Elongation)</span></div>
+                                <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-[#16a34a]"></span><span><b>Green:</b> Ghunnah / Ikhfa / Idgham</span></div>
+                                <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-[#0284c7]"></span><span><b>Blue:</b> Qalqalah (Echoing)</span></div>
+                                <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-[#94a3b8]"></span><span><b>Grey:</b> Silent / Hamzat Wasl</span></div>
+                            </div>
+                        )}
+                    </div>
+
                     {/* Legend Chips */}
-                    <div className="hidden md:flex items-center gap-2 text-[10px]">
+                    <div className="hidden lg:flex items-center gap-2 text-[10px]">
                         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400"></span> Correct</span>
                         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-500"></span> Mistake</span>
                         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-purple-400"></span> Skipped</span>
@@ -1155,7 +1351,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                     {/* Translation Toggle & Selector */}
                     <div className="flex items-center gap-1 bg-emerald-900/60 p-0.5 rounded-xl border border-emerald-700/50">
                         <button
@@ -1164,7 +1360,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                 setShowTranslation(next);
                                 broadcastSync({ showTranslation: next });
                             }}
-                            className={`px-2 py-0.5 rounded-lg text-[10px] font-black uppercase transition-all ${showTranslation ? 'bg-emerald-500 text-emerald-950' : 'text-emerald-200'}`}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase transition-all touch-manipulation ${showTranslation ? 'bg-emerald-500 text-emerald-950' : 'text-emerald-200'}`}
                         >
                             Meaning: {showTranslation ? 'ON' : 'OFF'}
                         </button>
@@ -1186,7 +1382,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     </div>
 
                     {/* Page Navigator */}
-                    <div className="flex items-center gap-1 bg-emerald-900/60 px-2 py-0.5 rounded-xl border border-emerald-700/50">
+                    <div className="flex items-center gap-1 bg-emerald-900/60 px-2 py-1 rounded-xl border border-emerald-700/50">
                         <button
                             onClick={() => {
                                 if (currentPage > 1) {
@@ -1196,7 +1392,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                 }
                             }}
                             disabled={currentPage === 1}
-                            className="px-1.5 hover:text-emerald-300 disabled:opacity-30"
+                            className="px-1.5 hover:text-emerald-300 disabled:opacity-30 touch-manipulation"
                         >
                             ◀
                         </button>
@@ -1210,7 +1406,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                 }
                             }}
                             disabled={currentPage === 604}
-                            className="px-1.5 hover:text-emerald-300 disabled:opacity-30"
+                            className="px-1.5 hover:text-emerald-300 disabled:opacity-30 touch-manipulation"
                         >
                             ▶
                         </button>
@@ -1219,9 +1415,9 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             </div>
 
             {/* ── Authentic Madinah Mushaf Leaf Frame ── */}
-            <div className="bg-[#FAF7EE] border-4 border-[#12583F] p-4 sm:p-8 relative min-h-[500px] shadow-inner select-none transition-all">
+            <div className={`bg-[#FAF7EE] border-4 border-[#12583F] p-3 sm:p-8 relative min-h-[420px] sm:min-h-[500px] shadow-inner select-none transition-all ${tajweedEnabled ? 'tajweed-active' : ''}`}>
                 {/* Double green interior border line */}
-                <div className="absolute inset-2 sm:inset-3 border-2 border-[#12583F]/70 pointer-events-none rounded-sm"></div>
+                <div className="absolute inset-1.5 sm:inset-3 border-2 border-[#12583F]/70 pointer-events-none rounded-sm"></div>
 
                 {loading ? (
                     <div className="flex flex-col items-center justify-center py-28 gap-3">
@@ -1232,41 +1428,51 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     </div>
                 ) : (
                     <div>
-                        {/* Surah Ornament Header Banner */}
-                        <div className="relative mb-6 text-center">
-                            <div className="inline-block bg-[#FAF7EE] border-2 border-[#12583F] px-8 sm:px-14 py-1.5 rounded-lg shadow-xs relative">
-                                <span className="absolute -left-2 top-1/2 -translate-y-1/2 text-[#12583F] text-xs">❖</span>
-                                <span className="absolute -right-2 top-1/2 -translate-y-1/2 text-[#12583F] text-xs">❖</span>
-                                <div className="text-xs sm:text-sm font-bold text-emerald-900 tracking-wider">
-                                    الجزء {Math.ceil(currentPage / 20)} &bull; سورة {currentSurahObj?.name_arabic || 'القرآن'}
-                                </div>
-                            </div>
+                        {/* Page Top Header Bar (Surahs on this page + Juz) */}
+                        <div className="relative mb-4 flex items-center justify-between px-3 sm:px-6 py-1.5 border-b border-[#12583F]/30 text-xs sm:text-sm font-bold text-emerald-900">
+                            <span>الجزء {Math.ceil(currentPage / 20)}</span>
+                            <span>سورة {currentSurahObj?.name_arabic || 'القرآن'}</span>
                         </div>
 
-                        {/* Bismillah Header (if start of surah) */}
-                        {selectedSurah !== 9 && (currentPage === 1 || verses.some(v => v.verse_key.endsWith(':1'))) && (
-                            <div className="text-center mb-6">
-                                <span className="font-arabic text-2xl sm:text-3xl text-emerald-950 drop-shadow-2xs">
-                                    بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-                                </span>
-                            </div>
-                        )}
-
-                        {/* Verses Layout with Prominent Word-Level Error Places */}
+                        {/* Verses Layout with Tajweed Colors & Prominent Red Mistake Highlighting */}
                         <div
-                            className="w-full text-center text-justify dir-rtl mx-auto max-w-3xl leading-[2.8] sm:leading-[3.2]"
-                            style={{ direction: 'rtl', textJustify: 'inter-word' }}
+                            className="w-full text-center text-justify dir-rtl mx-auto max-w-3xl leading-[2.5] sm:leading-[3.2]"
+                            style={{ direction: 'rtl', textJustify: 'inter-word', fontSize: `${zoomLevel}%` }}
                         >
                             {verses.map((v, vIndex) => {
                                 const isBlurred = readingMode === 'blurred' && !unblurredVerses[v.verse_key];
                                 const isDetected = activeVerseKey === v.verse_key;
-                                const ayahNumber = v.verse_key.split(':')[1];
+                                const [vSurahIdStr, ayahNumber] = v.verse_key.split(':');
+                                const vSurahId = Number(vSurahIdStr);
+                                const vSurahObj = surahs.find(s => s.id === vSurahId);
+                                const isSurahStart = ayahNumber === '1';
+                                const hasActiveFocus = Boolean(activeVerseKey || evaluationResult);
 
-                                // Split verse words to apply word-level highlights
-                                const wordsArray = (v.text_uthmani || '').split(' ').filter(Boolean);
+                                // Unified Tajweed-aligned word list
+                                const wordsArray = getVerseWords(v);
 
                                 return (
                                     <React.Fragment key={v.id || vIndex}>
+                                        {/* Inline Surah Ornamental Banner & Bismillah at start of any Surah on this page */}
+                                        {isSurahStart && (
+                                            <div className="my-4 text-center" style={{ direction: 'rtl' }}>
+                                                <div className="inline-block bg-[#FAF7EE] border-2 border-[#12583F] px-6 sm:px-14 py-1 rounded-lg shadow-xs relative mb-3">
+                                                    <span className="absolute -left-2 top-1/2 -translate-y-1/2 text-[#12583F] text-xs">❖</span>
+                                                    <span className="absolute -right-2 top-1/2 -translate-y-1/2 text-[#12583F] text-xs">❖</span>
+                                                    <div className="text-xs sm:text-sm font-bold text-emerald-900 tracking-wider">
+                                                        سورة {vSurahObj?.name_arabic || currentSurahObj?.name_arabic || ''}
+                                                    </div>
+                                                </div>
+                                                {vSurahId !== 9 && vSurahId !== 1 && (
+                                                    <div className="mb-3">
+                                                        <span className="font-arabic text-xl sm:text-3xl text-emerald-950">
+                                                            بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+
                                         <span
                                             onClick={() => {
                                                 if (isBlurred) {
@@ -1283,17 +1489,20 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                                 setLastCheckedText(`${sObj?.name_simple || 'Surah'} (Ayah ${anum}) - Selected to recite`);
                                                 playVerse(vk);
                                             }}
-                                            className={`inline-block mx-1 px-1.5 rounded-xl cursor-pointer transition-all duration-200 relative ${
+                                            className={`inline-block mx-0.5 sm:mx-1 px-1.5 rounded-xl cursor-pointer transition-all duration-200 relative touch-manipulation ${
                                                 isDetected
-                                                    ? 'bg-emerald-100/70 ring-2 ring-emerald-500 rounded-2xl shadow-xs'
-                                                    : 'hover:bg-emerald-50/50'
+                                                    ? 'bg-emerald-100/55 ring-2 ring-emerald-500 rounded-2xl shadow-xs opacity-100'
+                                                    : hasActiveFocus
+                                                    ? 'opacity-50 hover:opacity-100 hover:bg-emerald-50/40'
+                                                    : 'opacity-100 hover:bg-emerald-50/50'
                                             } ${isBlurred ? 'blur-xs select-none opacity-60' : ''}`}
                                             title={`Ayah ${v.verse_key} (Click to listen)`}
                                         >
-                                            {/* Word-level rendering with Mistake Place marker */}
-                                            {wordsArray.map((w, wIdx) => {
+                                            {/* Word-level rendering with Tajweed colors & Red Mistake Highlight */}
+                                            {wordsArray.map((wordObj, wIdx) => {
                                                 const wordKey = `${v.verse_key}_${wIdx}`;
                                                 const wordStatus = wordStatusMap[wordKey];
+                                                const wordHtml = tajweedEnabled ? wordObj.html : wordObj.plain;
                                                 
                                                 if (wordStatus === 'mistake') {
                                                     return (
@@ -1303,10 +1512,10 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                                                 e.stopPropagation();
                                                                 playVerse(v.verse_key);
                                                             }}
-                                                            className="inline-block mx-0.5 px-1.5 py-0.5 bg-[#FFE4E6] text-rose-700 font-arabic font-bold text-2xl sm:text-3xl rounded-lg border-b-2 border-rose-400 transition-all cursor-pointer shadow-2xs hover:bg-rose-200"
-                                                            title={`Mistake in: ${w} (Tap to hear Sheikh)`}
+                                                            className="tajweed-mistake relative inline-block mx-0.5 px-1.5 py-0.5 bg-rose-100 text-rose-700 font-arabic font-bold text-xl sm:text-3xl rounded-lg ring-2 ring-rose-500 border-b-2 border-rose-600 transition-all cursor-pointer shadow-xs hover:bg-rose-200"
+                                                            title={`Mistake in: ${wordObj.plain} (Tap to hear Sheikh)`}
                                                         >
-                                                            {w}
+                                                            <span dangerouslySetInnerHTML={{ __html: wordHtml }} />
                                                         </span>
                                                     );
                                                 }
@@ -1319,10 +1528,10 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                                                 e.stopPropagation();
                                                                 playVerse(v.verse_key);
                                                             }}
-                                                            className="inline-block mx-0.5 px-1.5 py-0.5 bg-purple-100 text-purple-900 font-arabic font-bold text-2xl sm:text-3xl rounded-lg cursor-pointer hover:bg-purple-200"
-                                                            title={`Skipped word: ${w} (Tap to hear Sheikh)`}
+                                                            className="inline-block mx-0.5 px-1.5 py-0.5 bg-purple-100 text-purple-900 font-arabic font-bold text-xl sm:text-3xl rounded-lg cursor-pointer hover:bg-purple-200"
+                                                            title={`Skipped word: ${wordObj.plain} (Tap to hear Sheikh)`}
                                                         >
-                                                            {w}
+                                                            <span dangerouslySetInnerHTML={{ __html: wordHtml }} />
                                                         </span>
                                                     );
                                                 }
@@ -1335,15 +1544,15 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                                 return (
                                                     <span
                                                         key={wIdx}
-                                                        className={`inline-block mx-0.5 font-arabic text-2xl sm:text-3xl transition-all ${highlightClass}`}
+                                                        className={`inline-block mx-0.5 font-arabic text-xl sm:text-3xl transition-all ${highlightClass}`}
                                                     >
-                                                        {w}
+                                                        <span dangerouslySetInnerHTML={{ __html: wordHtml }} />
                                                     </span>
                                                 );
                                             })}
 
                                             {/* Numbered Ayah Rosette ۝ */}
-                                            <span className="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full border-2 border-emerald-800/40 text-[11px] sm:text-xs font-bold text-emerald-900 bg-amber-50/90 mx-1 align-middle shadow-2xs font-sans">
+                                            <span className="inline-flex items-center justify-center w-6 h-6 sm:w-8 sm:h-8 rounded-full border-2 border-emerald-800/40 text-[10px] sm:text-xs font-bold text-emerald-900 bg-amber-50/90 mx-1 align-middle shadow-2xs font-sans">
                                                 {ayahNumber}
                                             </span>
                                         </span>
@@ -1404,12 +1613,8 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
                 <div className="flex items-center gap-2">
                     <button
-                        onClick={() => {
-                            setWordStatusMap({});
-                            setDetectedMistakesList([]);
-                            setRecordedAudioUrl(null);
-                        }}
-                        className="px-3 py-1.5 bg-emerald-900/10 hover:bg-emerald-900/20 text-emerald-950 rounded-xl font-bold text-xs transition-all flex items-center gap-1"
+                        onClick={() => handleClearAndReciteAgain(false)}
+                        className="px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl font-bold text-xs transition-all flex items-center gap-1.5 shadow-xs touch-manipulation"
                     >
                         <span>🔄 Clear & Recite Again</span>
                     </button>
