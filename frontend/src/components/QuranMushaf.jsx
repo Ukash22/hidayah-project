@@ -588,21 +588,55 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         }
     };
 
-    // ── Live Real-Time Detection Debouncer ──
+    // ── Live Real-Time Detection & Word Highlighting Debouncer ──
     const triggerLiveDetection = useCallback(async (transcript) => {
-        if (isDetectingRef.current || !transcript || transcript.trim().length < 6) return;
+        if (isDetectingRef.current || !transcript || transcript.trim().length < 5) return;
         isDetectingRef.current = true;
         try {
             const match = await detectQuranVerseFromSpokenArabic(transcript);
             if (match) {
                 if (match.pageNumber !== currentPage) setCurrentPage(match.pageNumber);
-                if (match.surahId !== selectedSurah) setSelectedSurah(match.surahId);
+                if (match.surahId !== selectedSurah) {
+                    setSelectedSurah(match.surahId);
+                    setAyahFrom(match.ayahNumber);
+                    setAyahTo(match.ayahNumber);
+                }
                 setActiveVerseKey(match.verseKey);
+
+                // Live word-by-word highlight while reciting
+                const verseWords = (match.textUthmani || '').split(' ').filter(Boolean);
+                const cleanSpoken = cleanRecitationQuery(transcript);
+                const spokenWords = cleanSpoken.split(' ').filter(Boolean);
+
+                if (verseWords.length > 0 && spokenWords.length > 0) {
+                    const liveStatus = {};
+                    verseWords.forEach((rawWord, idx) => {
+                        const cleanWord = normalizeArabic(rawWord);
+                        const wordKey = `${match.verseKey}_${idx}`;
+                        let maxSim = 0;
+                        for (const sw of spokenWords) {
+                            const sim = getWordSimilarity(cleanWord, sw);
+                            if (sim > maxSim) maxSim = sim;
+                        }
+                        if (maxSim >= 0.70) {
+                            liveStatus[wordKey] = 'correct';
+                        } else if (maxSim >= 0.35 && idx < spokenWords.length) {
+                            liveStatus[wordKey] = 'mistake';
+                        }
+                    });
+                    setWordStatusMap(liveStatus);
+                }
+
+                broadcastSync({
+                    page: match.pageNumber,
+                    surah: match.surahId,
+                    activeVerseKey: match.verseKey
+                });
             }
         } finally {
             isDetectingRef.current = false;
         }
-    }, [currentPage, selectedSurah]);
+    }, [currentPage, selectedSurah, broadcastSync]);
 
     // ── Start Recording with Web Speech API ──
     const startRecording = async () => {
@@ -900,32 +934,41 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             {/* ── Tap Mic & Recite Action Card ── */}
             <div className="bg-[#0B3B2B] text-white p-3.5 rounded-2xl shadow-md mb-3 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all ${isRecording ? 'bg-red-500 animate-pulse text-white' : 'bg-emerald-700/80 text-emerald-200'}`}>
+                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all ${isRecording ? 'bg-emerald-500/20 text-emerald-300 ring-2 ring-emerald-400/80 animate-pulse' : 'bg-emerald-700/80 text-emerald-200'}`}>
                         <span className="text-xl">🎙️</span>
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
                             <span className="font-black text-sm tracking-wide">
                                 {isAnalyzing ? 'Analyzing recitation & matching verse...' :
-                                 isRecording ? 'Listening to Recitation...' : 'Tap Mic & Recite Any Verse'}
+                                 isRecording ? 'Listening (Voice Detected)' : 'Tap Mic & Recite Any Verse'}
                             </span>
                             {isRecording ? (
-                                <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-red-500 text-white animate-pulse">
-                                    REC {formatTimer(recordingTime)}
-                                </span>
+                                <div className="flex items-center gap-2">
+                                    <span className="font-mono text-xs font-black text-emerald-300">
+                                        {formatTimer(recordingTime)}
+                                    </span>
+                                    {/* Animated audio equalizer waveform bars */}
+                                    <div className="flex items-center gap-0.5 h-3">
+                                        <span className="w-0.5 h-3 bg-emerald-400 animate-pulse"></span>
+                                        <span className="w-0.5 h-1.5 bg-emerald-400 animate-pulse delay-75"></span>
+                                        <span className="w-0.5 h-3.5 bg-emerald-400 animate-pulse delay-150"></span>
+                                        <span className="w-0.5 h-2 bg-emerald-400 animate-pulse delay-100"></span>
+                                    </div>
+                                </div>
                             ) : isAnalyzing ? (
                                 <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-500 text-slate-900 animate-pulse">
                                     MATCHING...
                                 </span>
                             ) : (
                                 <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                                    Global Auto-Detect Ready
+                                    Auto-Detect Ready
                                 </span>
                             )}
                         </div>
                         <p className="text-[11px] text-emerald-200/80 font-medium">
-                            {isRecording && spokenArabicTranscript
-                                ? `🎙️ Live Hearing: "${spokenArabicTranscript.slice(-45)}"`
+                            {isRecording
+                                ? '● Live Recitation Detected: Recite aloud into your microphone... (e.g. "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ")'
                                 : lastSpokenTranscript
                                 ? `🎙️ Recognized: "${lastSpokenTranscript.slice(0, 50)}${lastSpokenTranscript.length > 50 ? '...' : ''}"`
                                 : autoDetect
@@ -942,11 +985,11 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                         disabled={isAnalyzing}
                         className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all shadow-sm ${
                             isRecording
-                                ? 'bg-red-600 hover:bg-red-700 text-white animate-bounce'
+                                ? 'bg-[#EF4444] hover:bg-red-600 text-white font-black shadow-lg shadow-red-500/30 ring-2 ring-red-400'
                                 : 'bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black'
                         } disabled:opacity-50`}
                     >
-                        <span>{isRecording ? '⏹ Stop & Analyze' : '▶ Start Reciting'}</span>
+                        <span>{isRecording ? '● Finish & Check Recitation' : '▶ Start Reciting'}</span>
                     </button>
 
                     {/* Hear Sheikh Audio button */}
@@ -979,85 +1022,74 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 </div>
             </div>
 
-            {/* ── Recitation Accuracy Card (Tallying with Exact Verse & Errors) ── */}
+            {/* ── Live Follow Active Bar (While Recording) ── */}
+            {isRecording && (
+                <div className="bg-[#0B3B2B]/90 text-white px-4 py-2 rounded-xl text-xs font-bold mb-3 flex items-center justify-between border border-emerald-500/30">
+                    <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        <span className="text-emerald-300 uppercase tracking-wide text-[10px] font-black">● LIVE FOLLOW ACTIVE</span>
+                        <span className="text-white/80 font-medium text-[11px]">
+                            {spokenArabicTranscript ? `Hearing: "${spokenArabicTranscript.slice(-35)}"` : 'Listening for your opening words to locate passage...'}
+                        </span>
+                    </div>
+                    <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-900 rounded text-emerald-200 uppercase">
+                        Peek Page
+                    </span>
+                </div>
+            )}
+
+            {/* ── Recitation Accuracy Card (Exact Reference Design from Image 2) ── */}
             {evaluationResult && (
                 <div className="bg-white rounded-2xl p-4 border border-emerald-900/10 shadow-sm mb-3 animate-in fade-in">
-                    {/* Top Badges */}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200">
-                                {evaluationResult.surahTitle} ({evaluationResult.verseKey}) ({evaluationResult.ayatCount} {evaluationResult.ayatCount === 1 ? 'ayah' : 'ayat'})
-                            </span>
-                            {evaluationResult.isAutoDetected && (
-                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-purple-100 text-purple-700 border border-purple-200">
-                                    AUTO-DETECTED
-                                </span>
-                            )}
+                    {/* Top Section: Square Percentage Badge + Surah Info + Stats Chips */}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                            {/* Score Square Badge (e.g. 78% or 100%) */}
+                            <div className={`w-12 h-12 rounded-xl text-white font-black text-lg flex items-center justify-center shadow-xs ${
+                                evaluationResult.accuracy >= 80 ? 'bg-emerald-600' :
+                                evaluationResult.accuracy >= 60 ? 'bg-amber-500' : 'bg-rose-500'
+                            }`}>
+                                {evaluationResult.accuracy}%
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
+                                        Surah {evaluationResult.surahTitle} ({evaluationResult.compareAyahNumber || '1'})
+                                    </h3>
+                                    {evaluationResult.isAutoDetected ? (
+                                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                            ★ Auto-Detected
+                                        </span>
+                                    ) : (
+                                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-teal-100 text-teal-800 border border-teal-300">
+                                            Target Verse
+                                        </span>
+                                    )}
+                                </div>
+                                <p className="text-[11px] text-gray-500 font-medium">
+                                    {evaluationResult.accuracy >= 80
+                                        ? 'MashaAllah! Excellent recitation accuracy and Tajweed alignment!'
+                                        : 'Good effort! Review the highlighted words on the Mushaf below and tap them to hear the Sheikh.'}
+                                </p>
+                            </div>
                         </div>
 
+                        {/* Counts badges */}
                         <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
                                 ✓ {evaluationResult.correct} Correct
                             </span>
-                            {evaluationResult.wrong > 0 && (
-                                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                                    ✗ {evaluationResult.wrong} Mistakes
-                                </span>
-                            )}
-                            {evaluationResult.missed > 0 && (
-                                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800 border border-purple-300">
-                                    ⚠ {evaluationResult.missed} Skipped
-                                </span>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Recitation Accuracy Heading */}
-                    <div className="mt-2 mb-3">
-                        <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                            Recitation Accuracy: <span className={evaluationResult.accuracy >= 80 ? 'text-emerald-600' : evaluationResult.accuracy >= 60 ? 'text-amber-600' : 'text-rose-600'}>
-                                {evaluationResult.accuracy}%
+                            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                                ✗ {evaluationResult.wrong} Wrong
                             </span>
-                        </h3>
-                    </div>
-
-                    {/* Live Recognized Spoken Text */}
-                    {lastSpokenTranscript && (
-                        <div className="mb-3 px-3.5 py-2 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold text-emerald-900 shrink-0">🎙️ Spoken Words Heard:</span>
-                            <span className="text-xs sm:text-sm font-arabic font-bold text-emerald-950 truncate dir-rtl" style={{ direction: 'rtl' }}>
-                                "{lastSpokenTranscript}"
+                            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800 border border-purple-300">
+                                ⊘ {evaluationResult.missed} Missed
                             </span>
                         </div>
-                    )}
-
-                    {/* ── Explicit Mistake Locations Breakdown (Show The Place) ── */}
-                    {detectedMistakesList.length > 0 && (
-                        <div className="mb-3 p-3 bg-rose-50/90 border border-rose-200 rounded-xl">
-                            <div className="text-xs font-black text-rose-900 mb-1.5 flex items-center gap-1.5">
-                                <span>📍</span>
-                                <span>Mistake Places in This Recitation (Tap to Hear Sheikh Correct Pronunciation):</span>
-                            </div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                                {detectedMistakesList.map((m, mIdx) => (
-                                    <button
-                                        key={mIdx}
-                                        onClick={() => playVerse(m.verseKey)}
-                                        className="px-2.5 py-1 bg-white hover:bg-rose-100 border border-rose-300 text-rose-950 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs"
-                                        title="Tap to listen to this verse from Sheikh"
-                                    >
-                                        <span className="font-arabic text-base text-rose-700">{m.word}</span>
-                                        <span className="text-[10px] font-sans px-1.5 py-0.2 rounded bg-rose-200 text-rose-900 font-extrabold">
-                                            Word #{m.wordIndex}
-                                        </span>
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    )}
+                    </div>
 
                     {/* Audio Recitation Player & Compare with Sheikh */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 mt-3 border-t border-gray-100">
                         <div className="flex items-center gap-2">
                             <span className="text-xs font-bold text-gray-700">Your Recitation:</span>
                             {recordedAudioUrl ? (
@@ -1084,6 +1116,26 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                             <span className="text-xs font-bold px-2 py-1 bg-gray-100 text-gray-700 rounded-lg">1x</span>
                         </div>
                     </div>
+                </div>
+            )}
+
+            {/* ── Amber Mistakes in Ayat Alert with Re-Drill (From Image 2) ── */}
+            {evaluationResult && evaluationResult.wrong > 0 && (
+                <div className="mb-3 px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2 text-amber-900 font-bold">
+                        <span className="text-base text-amber-600">⚠</span>
+                        <span>Mistakes in Ayat {evaluationResult.compareAyahNumber || 1}</span>
+                    </div>
+                    <button
+                        onClick={() => {
+                            const vk = evaluationResult.verseKey;
+                            setActiveVerseKey(vk);
+                            startRecording();
+                        }}
+                        className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-black rounded-xl shadow-xs transition-all flex items-center gap-1.5"
+                    >
+                        <span>🔁 Drill Ayat {evaluationResult.compareAyahNumber || 1} Only</span>
+                    </button>
                 </div>
             )}
 
@@ -1247,12 +1299,13 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                                     return (
                                                         <span
                                                             key={wIdx}
-                                                            className="relative inline-block mx-1 px-2 py-0.5 bg-rose-500 text-white font-arabic font-black text-2xl sm:text-3xl rounded-xl shadow-md border-2 border-rose-600 transition-all"
-                                                            title={`Mistake in this word: ${w}`}
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                playVerse(v.verse_key);
+                                                            }}
+                                                            className="inline-block mx-0.5 px-1.5 py-0.5 bg-[#FFE4E6] text-rose-700 font-arabic font-bold text-2xl sm:text-3xl rounded-lg border-b-2 border-rose-400 transition-all cursor-pointer shadow-2xs hover:bg-rose-200"
+                                                            title={`Mistake in: ${w} (Tap to hear Sheikh)`}
                                                         >
-                                                            <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-rose-700 text-white text-[8px] font-black px-1 rounded-full uppercase shadow-xs">
-                                                                Mistake
-                                                            </span>
                                                             {w}
                                                         </span>
                                                     );
@@ -1262,8 +1315,12 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                                     return (
                                                         <span
                                                             key={wIdx}
-                                                            className="relative inline-block mx-0.5 px-1 bg-purple-100 text-purple-900 font-arabic text-2xl sm:text-3xl rounded-lg"
-                                                            title={`Skipped word: ${w}`}
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                playVerse(v.verse_key);
+                                                            }}
+                                                            className="inline-block mx-0.5 px-1.5 py-0.5 bg-purple-100 text-purple-900 font-arabic font-bold text-2xl sm:text-3xl rounded-lg cursor-pointer hover:bg-purple-200"
+                                                            title={`Skipped word: ${w} (Tap to hear Sheikh)`}
                                                         >
                                                             {w}
                                                         </span>
@@ -1272,7 +1329,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
                                                 let highlightClass = 'text-slate-900';
                                                 if (wordStatus === 'correct') {
-                                                    highlightClass = 'bg-emerald-100/90 text-emerald-950 font-bold px-1 rounded';
+                                                    highlightClass = 'bg-[#DCFCE7] text-emerald-950 font-bold px-1.5 py-0.5 rounded-lg shadow-2xs';
                                                 }
 
                                                 return (
