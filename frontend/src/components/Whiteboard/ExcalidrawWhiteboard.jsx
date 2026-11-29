@@ -357,6 +357,7 @@ const ExcalidrawWhiteboard = ({
     const [isExamActive, setIsExamActive] = useState(false);
     // New feature states
     const [showQuranMushaf, setShowQuranMushaf] = useState(false);
+    const [syncedQuranState, setSyncedQuranState] = useState(null);
     const [showCalculator, setShowCalculator] = useState(false);
     // Pen size: 1=fine, 2=normal, 4=broad, 8=calligraphy
     const [penSize, setPenSize] = useState(2);
@@ -725,6 +726,13 @@ const ExcalidrawWhiteboard = ({
                 } else if (action === 'teacher_imported_file' && roleRef.current === 'STUDENT') {
                     setHasUnseenTeacherUpdates(true);
                     toast.info(`Teacher updated Teacher's Board! Click "Teacher's Board" tab to view.`, { duration: 6000 });
+                } else if (action === 'quran_live_sync') {
+                    if (payload.quran) {
+                        setSyncedQuranState(payload.quran);
+                        if (payload.quran.isOpen !== undefined && roleRef.current === 'STUDENT') {
+                            setShowQuranMushaf(Boolean(payload.quran.isOpen));
+                        }
+                    }
                 }
             }
             
@@ -839,6 +847,17 @@ const ExcalidrawWhiteboard = ({
         });
     }, []);
 
+    const handleToggleQuranMushaf = useCallback((open) => {
+        setShowQuranMushaf(open);
+        if (role === 'TUTOR' || role === 'ADMIN') {
+            sendMessageRef.current?.(JSON.stringify({
+                type: 'command',
+                action: 'quran_live_sync',
+                quran: { isOpen: open }
+            }));
+        }
+    }, [role]);
+
     const handleInsertQuranAyah = useCallback(({ text, surahName, verseKey }) => {
         const api = excalidrawAPIRef.current;
         if (!api) return;
@@ -871,9 +890,9 @@ const ExcalidrawWhiteboard = ({
             updated: Date.now(),
         };
         api.updateScene({ elements: [...elements, newElement] });
-        setShowQuranMushaf(false);
+        handleToggleQuranMushaf(false);
         toast.success(`Ayah ${verseKey} placed on whiteboard!`);
-    }, [toast]);
+    }, [handleToggleQuranMushaf, toast]);
 
     // Auto-select Pen tool for tutors on mount — use ref so no extra render dep
     useEffect(() => {
@@ -1156,11 +1175,20 @@ const ExcalidrawWhiteboard = ({
 
             {/* Quran Mushaf Modal */}
             {showQuranMushaf && (
-                <div className="fixed inset-0 z-[6000] flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
-                    <div className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-2xl custom-scrollbar border border-amber-900/20">
+                <div className="fixed inset-0 z-[6000] flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
+                    <div className="relative w-full max-w-5xl max-h-[92vh] overflow-y-auto bg-transparent rounded-3xl shadow-2xl custom-scrollbar">
                         <QuranMushaf 
                             onInsertToBoard={handleInsertQuranAyah}
-                            onClose={() => setShowQuranMushaf(false)}
+                            onClose={() => handleToggleQuranMushaf(false)}
+                            isTutor={role === 'TUTOR' || role === 'ADMIN'}
+                            syncedState={syncedQuranState}
+                            onSyncState={(state) => {
+                                sendMessageRef.current?.(JSON.stringify({
+                                    type: 'command',
+                                    action: 'quran_live_sync',
+                                    quran: state
+                                }));
+                            }}
                         />
                     </div>
                 </div>
@@ -1282,7 +1310,7 @@ const ExcalidrawWhiteboard = ({
 
                             {/* 2. Quran Mushaf */}
                             <button
-                                onClick={() => setShowQuranMushaf(true)}
+                                onClick={() => handleToggleQuranMushaf(true)}
                                 className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex flex-col items-center justify-center bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/30 transition-all shadow-sm"
                                 title="Open Quran Mushaf (Insert Ayah)"
                             >
