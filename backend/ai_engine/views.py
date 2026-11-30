@@ -108,3 +108,67 @@ class PracticeSetView(APIView):
             return Response(status=204)
         except PracticeSet.DoesNotExist:
             return Response({'error': 'Not found.'}, status=404)
+
+
+class QuranTranscribeView(APIView):
+    """POST /api/ai/quran-transcribe/
+    Transcribes recorded Arabic Quran recitation audio using OpenAI Whisper
+    as a reliable fallback for mobile browsers/WebViews where Web Speech API
+    is unavailable or locked by MediaRecorder.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        import os
+        import tempfile
+        audio_file = request.FILES.get('audio')
+        if not audio_file:
+            return Response({'error': 'No audio file provided.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        api_key = os.getenv('OPENAI_API_KEY')
+        if not api_key:
+            return Response(
+                {'transcript': '', 'available': False, 'error': 'Speech transcription key not configured.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        tmp_path = None
+        try:
+            from openai import OpenAI
+            suffix = '.webm'
+            content_type = (audio_file.content_type or '').lower()
+            if 'mp4' in content_type or 'm4a' in content_type:
+                suffix = '.m4a'
+            elif 'ogg' in content_type:
+                suffix = '.ogg'
+            elif 'wav' in content_type:
+                suffix = '.wav'
+
+            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+                for chunk in audio_file.chunks():
+                    tmp.write(chunk)
+                tmp_path = tmp.name
+
+            client = OpenAI(api_key=api_key)
+            with open(tmp_path, 'rb') as f:
+                result = client.audio.transcriptions.create(
+                    model='whisper-1',
+                    file=f,
+                    language='ar',
+                    prompt='بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ قُلْ هُوَ اللَّهُ أَحَدٌ تَبَارَكَ الَّذِي بِيَدِهِ الْمُلْكُ',
+                )
+            transcript = getattr(result, 'text', '') or ''
+            return Response({'transcript': transcript.strip(), 'available': True})
+        except Exception as exc:
+            logger.warning("Quran audio transcription failed: %s", exc)
+            return Response(
+                {'transcript': '', 'available': False, 'error': 'Transcription failed.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+

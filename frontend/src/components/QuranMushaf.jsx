@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
+import api from '../services/api';
 
 // Quick Passages preset definitions
 const QUICK_PASSAGES = [
@@ -739,59 +740,48 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         }
     };
 
-    // ── Start Recording with Mobile-Safe MediaRecorder & Web Speech API ──
+    // ── Backend Audio Transcription Fallback (for WebViews / unsupported SpeechRecognition) ──
+    const transcribeAudioFallback = async (audioBlob) => {
+        try {
+            const formData = new FormData();
+            formData.append('audio', audioBlob, 'recitation.webm');
+            const res = await api.post('/ai/quran-transcribe/', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+                timeout: 20000
+            });
+            return (res.data?.transcript || '').trim();
+        } catch (err) {
+            console.warn('Backend Quran transcription fallback unavailable:', err?.message || err);
+            return '';
+        }
+    };
+
+    // ── Start Recording (Mobile-Conflict-Free: avoids dual mic lock on Android/iOS) ──
     const startRecording = async () => {
         try {
             audioChunksRef.current = [];
             spokenArabicTranscriptRef.current = '';
             accumulatedFinalRef.current = '';
+            mediaRecorderRef.current = null;
             setSpokenArabicTranscript('');
             setLastSpokenTranscript('');
             setIsAnalyzing(false);
             setDetectedMistakesList([]);
 
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-
-            // Pick MIME type supported on Desktop Chrome, Android WebView & iOS Safari
-            let mimeType = '';
-            if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
-                if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mimeType = 'audio/webm;codecs=opus';
-                else if (MediaRecorder.isTypeSupported('audio/webm')) mimeType = 'audio/webm';
-                else if (MediaRecorder.isTypeSupported('audio/mp4')) mimeType = 'audio/mp4';
-            }
-            const mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-            mediaRecorderRef.current = mediaRecorder;
-
-            mediaRecorder.ondataavailable = (event) => {
-                if (event.data && event.data.size > 0) {
-                    audioChunksRef.current.push(event.data);
-                }
-            };
-
-            mediaRecorder.onstop = () => {
-                const blobType = mediaRecorder.mimeType || mimeType || 'audio/mp4';
-                const audioBlob = new Blob(audioChunksRef.current, { type: blobType });
-                const audioUrl = URL.createObjectURL(audioBlob);
-                setRecordedAudioUrl(audioUrl);
-                stream.getTracks().forEach(track => track.stop());
-
-                // Grace period: allow SpeechRecognition to finalize results before analyzing
-                setTimeout(() => {
-                    const transcriptToAnalyze = spokenArabicTranscriptRef.current;
-                    executeRecitationAnalysis(transcriptToAnalyze);
-                }, 700);
-            };
-
-            // Initialize Speech Recognition for Arabic voice detection
+            const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (SpeechRecognition) {
+
+            // Helper to initialize Web Speech API
+            const launchSpeechRecognition = (continuousMode) => {
+                if (!SpeechRecognition) return false;
                 try {
                     const recognition = new SpeechRecognition();
-                    recognition.lang = 'ar-SA'; // Arabic speech model
-                    recognition.continuous = true;
+                    recognition.lang = 'ar-SA';
+                    recognition.continuous = continuousMode;
                     recognition.interimResults = true;
 
                     let latestSessionFinal = '';
+                    let fatalMicError = false;
 
                     recognition.onresult = (event) => {
                         let sessionFinal = '';
@@ -811,35 +801,100 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                         spokenArabicTranscriptRef.current = fullTranscript;
                         setSpokenArabicTranscript(fullTranscript);
 
-                        // If "Live While Reciting" mode is active, trigger real-time detection
                         if (filterTimingRef.current === 'live') {
                             triggerLiveDetection(fullTranscript);
                         }
                     };
 
                     recognition.onerror = (e) => {
-                        console.warn('Speech recognition warning:', e);
+                        console.warn('Speech recognition warning:', e?.error || e);
+                        if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
+                            fatalMicError = true;
+                            alert('Microphone permission is required for Quran AI voice detection. Please allow microphone access in your browser/app settings.');
+                        } else if (e?.error === 'audio-capture') {
+                            fatalMicError = true;
+                        }
                     };
 
-                    // Accumulate finalized words & auto-restart on mobile browsers
                     recognition.onend = () => {
                         if (latestSessionFinal.trim()) {
                             accumulatedFinalRef.current = (accumulatedFinalRef.current + ' ' + latestSessionFinal).trim();
                             latestSessionFinal = '';
                         }
-                        if (isRecordingRef.current) {
-                            try { recognition.start(); } catch (_e) {}
+                        if (isRecordingRef.current && !fatalMicError) {
+                            setTimeout(() => {
+                                if (isRecordingRef.current) {
+                                    try { recognition.start(); } catch (_e) {}
+                                }
+                            }, 120);
                         }
                     };
 
                     recognition.start();
                     speechRecognitionRef.current = recognition;
+                    return true;
                 } catch (recErr) {
                     console.warn('Could not launch speech recognition:', recErr);
+                    return false;
                 }
+            };
+
+            if (isMobile && SpeechRecognition) {
+                // On mobile (Android/iOS), getUserMedia locks the hardware mic away from SpeechRecognition.
+                // Run SpeechRecognition directly without MediaRecorder so Arabic voice detection works reliably!
+                const started = launchSpeechRecognition(false);
+                if (!started) {
+                    throw new Error('Could not start mobile speech recognition');
+                }
+            } else {
+                // Desktop OR Mobile browsers without SpeechRecognition: record with MediaRecorder
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+                let mimeType = '';
+                if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
+                    if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mimeType = 'audio/webm;codecs=opus';
+                    else if (MediaRecorder.isTypeSupported('audio/webm')) mimeType = 'audio/webm';
+                    else if (MediaRecorder.isTypeSupported('audio/mp4')) mimeType = 'audio/mp4';
+                }
+                const mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+                mediaRecorderRef.current = mediaRecorder;
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data && event.data.size > 0) {
+                        audioChunksRef.current.push(event.data);
+                    }
+                };
+
+                mediaRecorder.onstop = () => {
+                    const blobType = mediaRecorder.mimeType || mimeType || 'audio/mp4';
+                    const audioBlob = new Blob(audioChunksRef.current, { type: blobType });
+                    const audioUrl = URL.createObjectURL(audioBlob);
+                    setRecordedAudioUrl(audioUrl);
+                    stream.getTracks().forEach(track => track.stop());
+
+                    // Grace period for SpeechRecognition; fallback to backend Whisper if transcript is empty
+                    setTimeout(async () => {
+                        let transcriptToAnalyze = spokenArabicTranscriptRef.current.trim();
+                        if (transcriptToAnalyze.length < 2 && audioBlob.size > 0) {
+                            setIsAnalyzing(true);
+                            const serverTranscript = await transcribeAudioFallback(audioBlob);
+                            if (serverTranscript) {
+                                transcriptToAnalyze = serverTranscript;
+                                spokenArabicTranscriptRef.current = serverTranscript;
+                                setSpokenArabicTranscript(serverTranscript);
+                            }
+                        }
+                        executeRecitationAnalysis(transcriptToAnalyze);
+                    }, 700);
+                };
+
+                if (SpeechRecognition) {
+                    launchSpeechRecognition(true);
+                }
+
+                mediaRecorder.start(250);
             }
 
-            mediaRecorder.start(250);
             setIsRecording(true);
             isRecordingRef.current = true;
             setRecordingTime(0);
@@ -854,15 +909,23 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     };
 
     const stopRecording = () => {
-        if (mediaRecorderRef.current && isRecording) {
-            setIsRecording(false);
-            isRecordingRef.current = false;
-            if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
-            
-            if (speechRecognitionRef.current) {
-                try { speechRecognitionRef.current.stop(); } catch (_e) {}
-            }
+        if (!isRecording) return;
+        setIsRecording(false);
+        isRecordingRef.current = false;
+        if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+
+        if (speechRecognitionRef.current) {
+            try { speechRecognitionRef.current.stop(); } catch (_e) {}
+        }
+
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
             mediaRecorderRef.current.stop();
+        } else {
+            // Mobile speech-only mode (no MediaRecorder): analyze captured SpeechRecognition transcript
+            setTimeout(() => {
+                const transcriptToAnalyze = spokenArabicTranscriptRef.current.trim();
+                executeRecitationAnalysis(transcriptToAnalyze);
+            }, 500);
         }
     };
 
