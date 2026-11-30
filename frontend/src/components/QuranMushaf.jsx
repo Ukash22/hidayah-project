@@ -816,14 +816,21 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     const transcribeAudioFallback = async (audioBlob) => {
         try {
             const formData = new FormData();
-            formData.append('audio', audioBlob, 'recitation.webm');
-            const res = await api.post('/ai/quran-transcribe/', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-                timeout: 20000
+            const ext = (audioBlob.type || '').includes('mp4') ? 'm4a' : 'webm';
+            formData.append('audio', audioBlob, `recitation.${ext}`);
+            const res = await api.post('/api/ai/quran-transcribe/', formData, {
+                headers: { 'Content-Type': undefined },
+                timeout: 25000
             });
             return (res.data?.transcript || '').trim();
         } catch (err) {
-            console.warn('Backend Quran transcription fallback unavailable:', err?.message || err);
+            const status = err?.response?.status;
+            if (status === 503) {
+                setSpeechDiagnostic('Phone speech engine returned 0 words and Audio AI key (GROQ_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY) is not set on server.');
+            } else {
+                setSpeechDiagnostic(`Audio AI fallback error (${status || err?.message || 'network'}).`);
+            }
+            console.warn('Backend Quran transcription fallback unavailable:', status, err?.message || err);
             return '';
         }
     };

@@ -130,13 +130,36 @@ class QuranTranscribeView(APIView):
 
         openai_key = os.getenv('OPENAI_API_KEY')
         gemini_key = os.getenv('GEMINI_API_KEY') or os.getenv('GOOGLE_API_KEY')
-        if not openai_key and not gemini_key:
+        groq_key = os.getenv('GROQ_API_KEY')
+        if not openai_key and not gemini_key and not groq_key:
             return Response(
                 {'transcript': '', 'available': False, 'error': 'Speech transcription key not configured.'},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
         content_type = (audio_file.content_type or 'audio/webm').split(';')[0].strip().lower()
+
+        if groq_key:
+            try:
+                audio_file.seek(0)
+                ext = 'm4a' if ('mp4' in content_type or 'm4a' in content_type) else ('ogg' if 'ogg' in content_type else 'webm')
+                resp = http_requests.post(
+                    'https://api.groq.com/openai/v1/audio/transcriptions',
+                    headers={'Authorization': f'Bearer {groq_key}'},
+                    files={'file': (f'recitation.{ext}', audio_file.read(), content_type)},
+                    data={
+                        'model': 'whisper-large-v3',
+                        'language': 'ar',
+                        'prompt': 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ قُلْ هُوَ اللَّهُ أَحَدٌ تَبَارَكَ الَّذِي بِيَدِهِ الْمُلْكُ',
+                    },
+                    timeout=20,
+                )
+                if resp.ok:
+                    text = (resp.json().get('text') or '').strip()
+                    if text:
+                        return Response({'transcript': text, 'available': True})
+            except Exception as exc:
+                logger.warning("Groq Whisper transcription failed: %s", exc)
 
         if openai_key:
             tmp_path = None
