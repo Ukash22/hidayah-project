@@ -213,6 +213,8 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     const [spokenArabicTranscript, setSpokenArabicTranscript] = useState('');
     const spokenArabicTranscriptRef = useRef('');
     const accumulatedFinalRef = useRef('');
+    const preferAudioRecorderRef = useRef(false);
+    const [speechDiagnostic, setSpeechDiagnostic] = useState('');
     const filterTimingRef = useRef(filterTiming);
     const isDetectingRef = useRef(false);
     const speechSupported = typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -508,9 +510,33 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         setLastSpokenTranscript(transcriptText);
         try {
             let detected = null;
+            const trimmedTranscript = (transcriptText || '').trim();
             // Only perform auto-detection if autoDetect is enabled AND transcript has content
-            if (autoDetect && transcriptText && transcriptText.trim().length > 0) {
-                detected = await detectQuranVerseFromSpokenArabic(transcriptText);
+            if (autoDetect && trimmedTranscript.length > 0) {
+                detected = await detectQuranVerseFromSpokenArabic(trimmedTranscript);
+            }
+
+            // If Auto-Detect is ON and NO speech was captured at all, do NOT falsely default to Suratul Fatiha!
+            if (autoDetect && trimmedTranscript.length === 0) {
+                preferAudioRecorderRef.current = true;
+                setSpeechDiagnostic('No Arabic speech captured by browser — switched to Audio AI mode. Please tap Start Reciting again.');
+                setEvaluationResult({
+                    surahTitle: 'No Speech Captured',
+                    surahArabic: '',
+                    verseKey: activeVerseKey || '',
+                    ayatCount: 0,
+                    isAutoDetected: false,
+                    noSpeechDetected: true,
+                    accuracy: 0,
+                    correct: 0,
+                    wrong: 0,
+                    missed: 0,
+                    compareAyahNumber: ayahFrom || 1,
+                    tajweedRules: []
+                });
+                setWordStatusMap({});
+                setDetectedMistakesList([]);
+                return;
             }
 
             // Target verse resolution:
@@ -709,6 +735,9 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     // ── Live Real-Time Detection & Word Highlighting Debouncer ──
     const triggerLiveDetection = useCallback(async (transcript) => {
         if (isDetectingRef.current || !transcript || transcript.trim().length < 5) return;
+        const cleaned = cleanRecitationQuery(transcript);
+        // Do not lock onto 1:1 if the reciter has only spoken Isti'adhah or Basmalah so far
+        if (/^(اعوذ بالله.*|بسم الله الرحمن الرحيم)$/.test(cleaned)) return;
         isDetectingRef.current = true;
         try {
             const match = await detectQuranVerseFromSpokenArabic(transcript);
@@ -800,7 +829,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     };
 
     // ── Start Recording (Mobile-Conflict-Free: avoids dual mic lock on Android/iOS) ──
-    const startRecording = async () => {
+    const startRecording = async (forceAudioMode = false) => {
         try {
             audioChunksRef.current = [];
             spokenArabicTranscriptRef.current = '';
@@ -808,11 +837,13 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             mediaRecorderRef.current = null;
             setSpokenArabicTranscript('');
             setLastSpokenTranscript('');
+            setSpeechDiagnostic('');
             setIsAnalyzing(false);
             setDetectedMistakesList([]);
 
             const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const useAudioRecorderOnly = Boolean(forceAudioMode === true || preferAudioRecorderRef.current);
 
             const startMediaRecorderFlow = async () => {
                 const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -893,8 +924,8 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     };
 
                     recognition.onerror = (e) => {
-                        const errType = e?.error;
-                        console.warn('Speech recognition warning:', errType || e);
+                        const errType = e?.error || 'unknown';
+                        console.warn('Speech recognition warning:', errType);
                         if (errType === 'language-not-supported' && !triedGenericArabic) {
                             triedGenericArabic = true;
                             recognition.lang = 'ar';
@@ -902,9 +933,11 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                         }
                         if (errType === 'not-allowed' || errType === 'service-not-allowed') {
                             fatalMicError = true;
+                            setSpeechDiagnostic(`Microphone permission blocked (${errType}).`);
                             alert('Microphone permission is required for Quran AI voice detection. Please allow microphone access in your browser/app settings.');
                         } else if (errType === 'audio-capture' || errType === 'network' || errType === 'language-not-supported') {
                             fatalMicError = true;
+                            setSpeechDiagnostic(`Mobile speech error (${errType}) — using Audio AI fallback.`);
                             if (onMobileFallbackNeeded && isRecordingRef.current) {
                                 onMobileFallbackNeeded();
                             }
@@ -916,12 +949,9 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                             accumulatedFinalRef.current = (accumulatedFinalRef.current + ' ' + latestSessionFinal).trim();
                             latestSessionFinal = '';
                         }
+                        // Restart synchronously inside onend so Android Chrome preserves the active mic session
                         if (isRecordingRef.current && !fatalMicError) {
-                            setTimeout(() => {
-                                if (isRecordingRef.current && !fatalMicError) {
-                                    try { recognition.start(); } catch (_e) {}
-                                }
-                            }, 120);
+                            try { recognition.start(); } catch (_e) {}
                         }
                     };
 
@@ -934,9 +964,10 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 }
             };
 
-            if (isMobile && SpeechRecognition) {
+            if (isMobile && SpeechRecognition && !useAudioRecorderOnly) {
                 // Start SpeechRecognition synchronously on mobile; if mobile speech engine fails, switch to MediaRecorder + backend AI
                 const started = launchSpeechRecognition(false, () => {
+                    preferAudioRecorderRef.current = true;
                     if (!mediaRecorderRef.current && isRecordingRef.current) {
                         startMediaRecorderFlow().catch(() => {});
                     }
@@ -946,7 +977,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 }
             } else {
                 await startMediaRecorderFlow();
-                if (SpeechRecognition) {
+                if (SpeechRecognition && !useAudioRecorderOnly) {
                     launchSpeechRecognition(true);
                 }
             }
@@ -977,11 +1008,11 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
             mediaRecorderRef.current.stop();
         } else {
-            // Mobile speech-only mode (no MediaRecorder): analyze captured SpeechRecognition transcript
+            // Mobile speech-only mode: give Android Chrome 850ms to flush final onresult
             setTimeout(() => {
                 const transcriptToAnalyze = spokenArabicTranscriptRef.current.trim();
                 executeRecitationAnalysis(transcriptToAnalyze);
-            }, 500);
+            }, 850);
         }
     };
 
@@ -1214,8 +1245,12 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                             )}
                         </div>
                         <p className="text-[11px] text-emerald-200/80 font-medium">
-                            {isRecording
-                                ? '● Live Recitation Detected: Recite aloud into your microphone... (e.g. "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ")'
+                            {isRecording && spokenArabicTranscript
+                                ? `🎙️ Hearing: "${spokenArabicTranscript.slice(-45)}"`
+                                : isRecording
+                                ? '● Live Recitation Detected: Recite aloud into your microphone...'
+                                : speechDiagnostic
+                                ? `⚠️ ${speechDiagnostic}`
                                 : lastSpokenTranscript
                                 ? `🎙️ Recognized: "${lastSpokenTranscript.slice(0, 50)}${lastSpokenTranscript.length > 50 ? '...' : ''}"`
                                 : autoDetect
@@ -1228,7 +1263,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                     {/* Record toggle */}
                     <button
-                        onClick={isRecording ? stopRecording : startRecording}
+                        onClick={() => (isRecording ? stopRecording() : startRecording(false))}
                         disabled={isAnalyzing}
                         className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all shadow-sm ${
                             isRecording
@@ -1315,11 +1350,19 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                 </div>
                                 <p className="text-[11px] text-gray-500 font-medium">
                                     {evaluationResult.noSpeechDetected
-                                        ? 'No Arabic speech was captured. Speak clearly near your microphone and try again.'
+                                        ? 'No Arabic speech was captured by your phone speech engine. Tap Retry with Audio AI Mode below.'
                                         : evaluationResult.accuracy >= 80
                                         ? 'MashaAllah! Excellent recitation accuracy, Makharij, and Tajweed alignment!'
                                         : 'Good effort! Review the red highlighted words on the Mushaf below and tap them to hear the Sheikh.'}
                                 </p>
+                                {evaluationResult.noSpeechDetected && (
+                                    <button
+                                        onClick={() => startRecording(true)}
+                                        className="mt-2 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-[11px] font-bold shadow-xs touch-manipulation"
+                                    >
+                                        🎙️ Retry with Audio AI Mode
+                                    </button>
+                                )}
                             </div>
                         </div>
 
