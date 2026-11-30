@@ -113,62 +113,91 @@ class PracticeSetView(APIView):
 class QuranTranscribeView(APIView):
     """POST /api/ai/quran-transcribe/
     Transcribes recorded Arabic Quran recitation audio using OpenAI Whisper
-    as a reliable fallback for mobile browsers/WebViews where Web Speech API
-    is unavailable or locked by MediaRecorder.
+    or Google Gemini as a reliable fallback for mobile browsers/WebViews
+    where Web Speech API is unavailable or locked.
     """
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
         import os
+        import base64
         import tempfile
+        import requests as http_requests
+
         audio_file = request.FILES.get('audio')
         if not audio_file:
             return Response({'error': 'No audio file provided.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        api_key = os.getenv('OPENAI_API_KEY')
-        if not api_key:
+        openai_key = os.getenv('OPENAI_API_KEY')
+        gemini_key = os.getenv('GEMINI_API_KEY') or os.getenv('GOOGLE_API_KEY')
+        if not openai_key and not gemini_key:
             return Response(
                 {'transcript': '', 'available': False, 'error': 'Speech transcription key not configured.'},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        tmp_path = None
-        try:
-            from openai import OpenAI
-            suffix = '.webm'
-            content_type = (audio_file.content_type or '').lower()
-            if 'mp4' in content_type or 'm4a' in content_type:
-                suffix = '.m4a'
-            elif 'ogg' in content_type:
-                suffix = '.ogg'
-            elif 'wav' in content_type:
-                suffix = '.wav'
+        content_type = (audio_file.content_type or 'audio/webm').split(';')[0].strip().lower()
 
-            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-                for chunk in audio_file.chunks():
-                    tmp.write(chunk)
-                tmp_path = tmp.name
+        if openai_key:
+            tmp_path = None
+            try:
+                from openai import OpenAI
+                suffix = '.webm'
+                if 'mp4' in content_type or 'm4a' in content_type:
+                    suffix = '.m4a'
+                elif 'ogg' in content_type:
+                    suffix = '.ogg'
+                elif 'wav' in content_type:
+                    suffix = '.wav'
 
-            client = OpenAI(api_key=api_key)
-            with open(tmp_path, 'rb') as f:
-                result = client.audio.transcriptions.create(
-                    model='whisper-1',
-                    file=f,
-                    language='ar',
-                    prompt='بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ قُلْ هُوَ اللَّهُ أَحَدٌ تَبَارَكَ الَّذِي بِيَدِهِ الْمُلْكُ',
-                )
-            transcript = getattr(result, 'text', '') or ''
-            return Response({'transcript': transcript.strip(), 'available': True})
-        except Exception as exc:
-            logger.warning("Quran audio transcription failed: %s", exc)
-            return Response(
-                {'transcript': '', 'available': False, 'error': 'Transcription failed.'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
-        finally:
-            if tmp_path and os.path.exists(tmp_path):
-                try:
-                    os.remove(tmp_path)
-                except OSError:
-                    pass
+                with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+                    for chunk in audio_file.chunks():
+                        tmp.write(chunk)
+                    tmp_path = tmp.name
+
+                client = OpenAI(api_key=openai_key)
+                with open(tmp_path, 'rb') as f:
+                    result = client.audio.transcriptions.create(
+                        model='whisper-1',
+                        file=f,
+                        language='ar',
+                        prompt='بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ قُلْ هُوَ اللَّهُ أَحَدٌ تَبَارَكَ الَّذِي بِيَدِهِ الْمُلْكُ',
+                    )
+                transcript = getattr(result, 'text', '') or ''
+                if transcript.strip():
+                    return Response({'transcript': transcript.strip(), 'available': True})
+            except Exception as exc:
+                logger.warning("OpenAI Whisper transcription failed: %s", exc)
+            finally:
+                if tmp_path and os.path.exists(tmp_path):
+                    try:
+                        os.remove(tmp_path)
+                    except OSError:
+                        pass
+
+        if gemini_key:
+            try:
+                audio_file.seek(0)
+                audio_b64 = base64.b64encode(audio_file.read()).decode('utf-8')
+                gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_key}"
+                payload = {
+                    "contents": [{
+                        "parts": [
+                            {"text": "Transcribe ONLY the exact Arabic Quran words spoken in this audio. Output plain Arabic text only, no translation, no commentary."},
+                            {"inline_data": {"mime_type": content_type, "data": audio_b64}}
+                        ]
+                    }]
+                }
+                resp = http_requests.post(gemini_url, json=payload, timeout=20)
+                if resp.ok:
+                    data = resp.json()
+                    text = data.get('candidates', [{}])[0].get('content', {}).get('parts', [{}])[0].get('text', '')
+                    return Response({'transcript': text.strip(), 'available': True})
+            except Exception as exc:
+                logger.warning("Gemini Quran transcription failed: %s", exc)
+
+        return Response(
+            {'transcript': '', 'available': False, 'error': 'Transcription failed.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
 

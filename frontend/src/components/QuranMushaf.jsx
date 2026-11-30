@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
 import api from '../services/api';
+import {
+    extractWordTajweedRules,
+    extractVerseTajweedSummary,
+    diagnoseMakhrajAndTajweed
+} from '../utils/tajweedAnalyzer';
 
 // Quick Passages preset definitions
 const QUICK_PASSAGES = [
@@ -560,64 +565,100 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 }
             }
 
-            // Word-by-word comparison and error detection (using unified Tajweed-aligned word list)
+            // Word-by-word comparison, Tajweed & Makharijul Huruf error detection
             const verseWordObjs = getVerseWords(targetVerseObj);
             const totalWords = Math.max(verseWordObjs.length, 1);
             const cleanSpoken = cleanRecitationQuery(transcriptText);
             const normalizedSpokenWords = cleanSpoken.split(' ').filter(Boolean);
+            const noSpeechDetected = normalizedSpokenWords.length === 0;
 
             const statusMap = {};
             const mistakesList = [];
             let correctCount = 0;
             let wrongCount = 0;
             let skippedCount = 0;
+            let spokenCursor = 0;
 
             verseWordObjs.forEach((wordObj, idx) => {
                 const rawWord = wordObj.plain;
                 const cleanWord = normalizeArabic(rawWord);
                 const wordKey = `${targetVerseKey}_${idx}`;
+                const nextPlain = verseWordObjs[idx + 1]?.plain || '';
+                const wordTajweedRules = extractWordTajweedRules(wordObj.html, rawWord, nextPlain);
 
-                if (normalizedSpokenWords.length === 0) {
-                    // Audio was captured but speech recognition produced no words
-                    statusMap[wordKey] = 'correct';
-                    correctCount += 1;
+                if (noSpeechDetected) {
+                    statusMap[wordKey] = 'skipped';
+                    skippedCount += 1;
                 } else {
-                    // Match against spoken words
+                    // Sequential window alignment: search nearby spoken words first for higher accuracy
+                    const windowStart = Math.max(0, spokenCursor - 1);
+                    const windowEnd = Math.min(normalizedSpokenWords.length, spokenCursor + 4);
                     let maxSim = 0;
-                    for (const spokenW of normalizedSpokenWords) {
-                        const sim = getWordSimilarity(cleanWord, spokenW);
-                        if (sim > maxSim) maxSim = sim;
+                    let bestSpokenW = '';
+                    let bestSpokenIdx = -1;
+
+                    for (let sIdx = windowStart; sIdx < windowEnd; sIdx++) {
+                        const sim = getWordSimilarity(cleanWord, normalizedSpokenWords[sIdx]);
+                        if (sim > maxSim) {
+                            maxSim = sim;
+                            bestSpokenW = normalizedSpokenWords[sIdx];
+                            bestSpokenIdx = sIdx;
+                        }
                     }
 
-                    if (maxSim >= 0.70) {
+                    // Fallback full-transcript check if window didn't find a strong match
+                    if (maxSim < 0.70) {
+                        for (let sIdx = 0; sIdx < normalizedSpokenWords.length; sIdx++) {
+                            const sim = getWordSimilarity(cleanWord, normalizedSpokenWords[sIdx]);
+                            if (sim > maxSim) {
+                                maxSim = sim;
+                                bestSpokenW = normalizedSpokenWords[sIdx];
+                                bestSpokenIdx = sIdx;
+                            }
+                        }
+                    }
+
+                    if (maxSim >= 0.75) {
                         statusMap[wordKey] = 'correct';
                         correctCount += 1;
+                        if (bestSpokenIdx >= spokenCursor) spokenCursor = bestSpokenIdx + 1;
                     } else if (maxSim >= 0.35) {
                         statusMap[wordKey] = 'mistake';
                         wrongCount += 1;
+                        if (bestSpokenIdx >= spokenCursor) spokenCursor = bestSpokenIdx + 1;
+                        const diagnosis = diagnoseMakhrajAndTajweed(cleanWord, bestSpokenW, wordTajweedRules);
                         mistakesList.push({
                             word: rawWord,
                             cleanWord,
+                            spokenWord: bestSpokenW,
                             wordIndex: idx + 1,
                             verseKey: targetVerseKey,
-                            surahTitle: surahObj.name_simple
+                            surahTitle: surahObj.name_simple,
+                            makhrajHints: diagnosis.makhrajHints,
+                            tajweedTip: diagnosis.tajweedTip
                         });
                     } else {
                         statusMap[wordKey] = 'skipped';
                         skippedCount += 1;
+                        const diagnosis = diagnoseMakhrajAndTajweed(cleanWord, '', wordTajweedRules);
                         mistakesList.push({
                             word: rawWord,
                             cleanWord,
                             wordIndex: idx + 1,
                             verseKey: targetVerseKey,
                             surahTitle: surahObj.name_simple,
-                            isSkipped: true
+                            isSkipped: true,
+                            makhrajHints: diagnosis.makhrajHints,
+                            tajweedTip: diagnosis.tajweedTip
                         });
                     }
                 }
             });
 
-            const accuracy = Math.min(100, Math.max(0, Math.round((correctCount / totalWords) * 100)));
+            const verseTajweedRules = extractVerseTajweedSummary(verseWordObjs);
+            const accuracy = noSpeechDetected
+                ? 0
+                : Math.min(100, Math.max(0, Math.round((correctCount / totalWords) * 100)));
 
             const newEval = {
                 surahTitle: surahObj.name_simple,
@@ -625,11 +666,13 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 verseKey: targetVerseKey,
                 ayatCount: 1,
                 isAutoDetected: Boolean(detected),
+                noSpeechDetected,
                 accuracy: accuracy,
                 correct: correctCount,
                 wrong: wrongCount,
                 missed: skippedCount,
-                compareAyahNumber: ayahNum
+                compareAyahNumber: ayahNum,
+                tajweedRules: verseTajweedRules
             };
 
             setWordStatusMap(statusMap);
@@ -771,8 +814,50 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-            // Helper to initialize Web Speech API
-            const launchSpeechRecognition = (continuousMode) => {
+            const startMediaRecorderFlow = async () => {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                let mimeType = '';
+                if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
+                    if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mimeType = 'audio/webm;codecs=opus';
+                    else if (MediaRecorder.isTypeSupported('audio/webm')) mimeType = 'audio/webm';
+                    else if (MediaRecorder.isTypeSupported('audio/mp4')) mimeType = 'audio/mp4';
+                }
+                const mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+                mediaRecorderRef.current = mediaRecorder;
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data && event.data.size > 0) {
+                        audioChunksRef.current.push(event.data);
+                    }
+                };
+
+                mediaRecorder.onstop = () => {
+                    const blobType = mediaRecorder.mimeType || mimeType || 'audio/mp4';
+                    const audioBlob = new Blob(audioChunksRef.current, { type: blobType });
+                    const audioUrl = URL.createObjectURL(audioBlob);
+                    setRecordedAudioUrl(audioUrl);
+                    stream.getTracks().forEach(track => track.stop());
+
+                    setTimeout(async () => {
+                        let transcriptToAnalyze = spokenArabicTranscriptRef.current.trim();
+                        if (transcriptToAnalyze.length < 2 && audioBlob.size > 0) {
+                            setIsAnalyzing(true);
+                            const serverTranscript = await transcribeAudioFallback(audioBlob);
+                            if (serverTranscript) {
+                                transcriptToAnalyze = serverTranscript;
+                                spokenArabicTranscriptRef.current = serverTranscript;
+                                setSpokenArabicTranscript(serverTranscript);
+                            }
+                        }
+                        executeRecitationAnalysis(transcriptToAnalyze);
+                    }, 700);
+                };
+
+                mediaRecorder.start(250);
+            };
+
+            // Helper to initialize Web Speech API (called synchronously inside user gesture)
+            const launchSpeechRecognition = (continuousMode, onMobileFallbackNeeded) => {
                 if (!SpeechRecognition) return false;
                 try {
                     const recognition = new SpeechRecognition();
@@ -782,6 +867,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
                     let latestSessionFinal = '';
                     let fatalMicError = false;
+                    let triedGenericArabic = false;
 
                     recognition.onresult = (event) => {
                         let sessionFinal = '';
@@ -807,12 +893,21 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     };
 
                     recognition.onerror = (e) => {
-                        console.warn('Speech recognition warning:', e?.error || e);
-                        if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
+                        const errType = e?.error;
+                        console.warn('Speech recognition warning:', errType || e);
+                        if (errType === 'language-not-supported' && !triedGenericArabic) {
+                            triedGenericArabic = true;
+                            recognition.lang = 'ar';
+                            return;
+                        }
+                        if (errType === 'not-allowed' || errType === 'service-not-allowed') {
                             fatalMicError = true;
                             alert('Microphone permission is required for Quran AI voice detection. Please allow microphone access in your browser/app settings.');
-                        } else if (e?.error === 'audio-capture') {
+                        } else if (errType === 'audio-capture' || errType === 'network' || errType === 'language-not-supported') {
                             fatalMicError = true;
+                            if (onMobileFallbackNeeded && isRecordingRef.current) {
+                                onMobileFallbackNeeded();
+                            }
                         }
                     };
 
@@ -823,7 +918,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                         }
                         if (isRecordingRef.current && !fatalMicError) {
                             setTimeout(() => {
-                                if (isRecordingRef.current) {
+                                if (isRecordingRef.current && !fatalMicError) {
                                     try { recognition.start(); } catch (_e) {}
                                 }
                             }, 120);
@@ -840,59 +935,20 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             };
 
             if (isMobile && SpeechRecognition) {
-                // On mobile (Android/iOS), getUserMedia locks the hardware mic away from SpeechRecognition.
-                // Run SpeechRecognition directly without MediaRecorder so Arabic voice detection works reliably!
-                const started = launchSpeechRecognition(false);
+                // Start SpeechRecognition synchronously on mobile; if mobile speech engine fails, switch to MediaRecorder + backend AI
+                const started = launchSpeechRecognition(false, () => {
+                    if (!mediaRecorderRef.current && isRecordingRef.current) {
+                        startMediaRecorderFlow().catch(() => {});
+                    }
+                });
                 if (!started) {
-                    throw new Error('Could not start mobile speech recognition');
+                    await startMediaRecorderFlow();
                 }
             } else {
-                // Desktop OR Mobile browsers without SpeechRecognition: record with MediaRecorder
-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-
-                let mimeType = '';
-                if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
-                    if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mimeType = 'audio/webm;codecs=opus';
-                    else if (MediaRecorder.isTypeSupported('audio/webm')) mimeType = 'audio/webm';
-                    else if (MediaRecorder.isTypeSupported('audio/mp4')) mimeType = 'audio/mp4';
-                }
-                const mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-                mediaRecorderRef.current = mediaRecorder;
-
-                mediaRecorder.ondataavailable = (event) => {
-                    if (event.data && event.data.size > 0) {
-                        audioChunksRef.current.push(event.data);
-                    }
-                };
-
-                mediaRecorder.onstop = () => {
-                    const blobType = mediaRecorder.mimeType || mimeType || 'audio/mp4';
-                    const audioBlob = new Blob(audioChunksRef.current, { type: blobType });
-                    const audioUrl = URL.createObjectURL(audioBlob);
-                    setRecordedAudioUrl(audioUrl);
-                    stream.getTracks().forEach(track => track.stop());
-
-                    // Grace period for SpeechRecognition; fallback to backend Whisper if transcript is empty
-                    setTimeout(async () => {
-                        let transcriptToAnalyze = spokenArabicTranscriptRef.current.trim();
-                        if (transcriptToAnalyze.length < 2 && audioBlob.size > 0) {
-                            setIsAnalyzing(true);
-                            const serverTranscript = await transcribeAudioFallback(audioBlob);
-                            if (serverTranscript) {
-                                transcriptToAnalyze = serverTranscript;
-                                spokenArabicTranscriptRef.current = serverTranscript;
-                                setSpokenArabicTranscript(serverTranscript);
-                            }
-                        }
-                        executeRecitationAnalysis(transcriptToAnalyze);
-                    }, 700);
-                };
-
+                await startMediaRecorderFlow();
                 if (SpeechRecognition) {
                     launchSpeechRecognition(true);
                 }
-
-                mediaRecorder.start(250);
             }
 
             setIsRecording(true);
@@ -1258,9 +1314,11 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                     )}
                                 </div>
                                 <p className="text-[11px] text-gray-500 font-medium">
-                                    {evaluationResult.accuracy >= 80
-                                        ? 'MashaAllah! Excellent recitation accuracy and Tajweed alignment!'
-                                        : 'Good effort! Review the highlighted words on the Mushaf below and tap them to hear the Sheikh.'}
+                                    {evaluationResult.noSpeechDetected
+                                        ? 'No Arabic speech was captured. Speak clearly near your microphone and try again.'
+                                        : evaluationResult.accuracy >= 80
+                                        ? 'MashaAllah! Excellent recitation accuracy, Makharij, and Tajweed alignment!'
+                                        : 'Good effort! Review the red highlighted words on the Mushaf below and tap them to hear the Sheikh.'}
                                 </p>
                             </div>
                         </div>
@@ -1279,19 +1337,77 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                         </div>
                     </div>
 
+                    {/* Tajweed Rules Present in This Ayah (Nasal/Ghunnah, Izhar, Idgham, Iqlab, Ikhfa, Madd, Qalqalah) */}
+                    {evaluationResult.tajweedRules && evaluationResult.tajweedRules.length > 0 && (
+                        <div className="mt-3 pt-2.5 border-t border-gray-100">
+                            <div className="text-[10px] font-black uppercase tracking-wider text-emerald-900/70 mb-1.5">
+                                🕌 Tajweed & Pronunciation Rules in This Ayah:
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                                {evaluationResult.tajweedRules.map((rule) => (
+                                    <span
+                                        key={rule.id}
+                                        title={`${rule.makhraj} — ${rule.tip}`}
+                                        className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-50 border border-slate-200 text-slate-800 flex items-center gap-1.5"
+                                    >
+                                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: rule.color }}></span>
+                                        <span>{rule.name}</span>
+                                        <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-100 text-emerald-900 font-extrabold">
+                                            {rule.harakat}
+                                        </span>
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Makharijul Huruf & Mistake Point Details */}
+                    {detectedMistakesList.length > 0 && (
+                        <div className="mt-3 p-3 bg-rose-50/90 border border-rose-200 rounded-xl space-y-2">
+                            <div className="text-xs font-black text-rose-900 flex items-center gap-1.5">
+                                <span>📍</span>
+                                <span>Mistake Points & Makharijul Huruf Feedback (Tap Word to Hear Sheikh):</span>
+                            </div>
+                            <div className="space-y-1.5">
+                                {detectedMistakesList.map((m, mIdx) => (
+                                    <button
+                                        key={mIdx}
+                                        onClick={() => playVerse(m.verseKey)}
+                                        className="w-full text-left px-3 py-2 bg-white hover:bg-rose-100/70 border border-rose-200 rounded-xl text-xs flex flex-wrap items-center justify-between gap-2 transition-all shadow-2xs touch-manipulation"
+                                    >
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-arabic text-lg font-bold text-rose-700">{m.word}</span>
+                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-extrabold">
+                                                Word #{m.wordIndex}
+                                            </span>
+                                        </div>
+                                        <div className="text-[11px] text-slate-700 flex flex-col sm:items-end">
+                                            {m.makhrajHints && m.makhrajHints.length > 0 && (
+                                                <span className="font-bold text-rose-800">Makhraj: {m.makhrajHints[0]}</span>
+                                            )}
+                                            {m.tajweedTip && (
+                                                <span className="text-[10px] text-emerald-800 font-semibold">{m.tajweedTip}</span>
+                                            )}
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
                     {/* Audio Recitation Player & Compare with Sheikh */}
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-3 mt-3 border-t border-gray-100">
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-gray-700">Your Recitation:</span>
+                        <div className="flex items-center gap-2 w-full sm:w-auto">
+                            <span className="text-xs font-bold text-gray-700 shrink-0">Your Recitation:</span>
                             {recordedAudioUrl ? (
                                 <audio
                                     ref={recordedAudioElementRef}
                                     controls
                                     src={recordedAudioUrl}
-                                    className="h-8 max-w-[240px]"
+                                    className="h-8 w-full sm:max-w-[240px]"
                                 />
                             ) : (
-                                <span className="text-xs text-gray-500 font-mono">0:00 [Ready to recite]</span>
+                                <span className="text-xs text-gray-500 font-mono">0:00 [Voice mode active]</span>
                             )}
                         </div>
 
@@ -1300,7 +1416,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                 onClick={() => {
                                     if (verses.length > 0) playVerse(activeVerseKey || verses[0].verse_key);
                                 }}
-                                className="px-3.5 py-1.5 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition-all"
+                                className="px-3.5 py-1.5 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition-all touch-manipulation"
                             >
                                 <span>▶ Compare with Sheikh ({evaluationResult.compareAyahNumber || '1'})</span>
                             </button>
