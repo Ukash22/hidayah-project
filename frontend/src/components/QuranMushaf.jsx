@@ -4,7 +4,8 @@ import api from '../services/api';
 import {
     extractWordTajweedRules,
     extractVerseTajweedSummary,
-    diagnoseMakhrajAndTajweed
+    diagnoseMakhrajAndTajweed,
+    compareHarakaat
 } from '../utils/tajweedAnalyzer';
 
 // Quick Passages preset definitions
@@ -196,6 +197,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     const [selectedReciter, setSelectedReciter] = useState(9); // Al-Minshawi
     const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
     const [activeVerseKey, setActiveVerseKey] = useState(null);
+    const [activeVerseKeys, setActiveVerseKeys] = useState([]);
     const [isPlaying, setIsPlaying] = useState(false);
     const audioRef = useRef(new Audio());
 
@@ -273,16 +275,19 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         if (syncedState.activeVerseKey !== undefined) {
             setActiveVerseKey(syncedState.activeVerseKey);
         }
+        if (syncedState.activeVerseKeys !== undefined) {
+            setActiveVerseKeys(syncedState.activeVerseKeys);
+        }
         if (syncedState.showTranslation !== undefined) {
             setShowTranslation(syncedState.showTranslation);
         }
-        if (syncedState.evaluationResult) {
+        if (syncedState.evaluationResult !== undefined) {
             setEvaluationResult(syncedState.evaluationResult);
         }
-        if (syncedState.wordStatusMap) {
+        if (syncedState.wordStatusMap !== undefined) {
             setWordStatusMap(syncedState.wordStatusMap);
         }
-        if (syncedState.detectedMistakesList) {
+        if (syncedState.detectedMistakesList !== undefined) {
             setDetectedMistakesList(syncedState.detectedMistakesList);
         }
     }, [syncedState]);
@@ -293,6 +298,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 page: currentPage,
                 surah: selectedSurah,
                 activeVerseKey,
+                activeVerseKeys,
                 showTranslation,
                 selectedTranslationId,
                 evaluationResult,
@@ -301,7 +307,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 ...patch
             });
         }
-    }, [onSyncState, currentPage, selectedSurah, activeVerseKey, showTranslation, selectedTranslationId, evaluationResult, wordStatusMap, detectedMistakesList]);
+    }, [onSyncState, currentPage, selectedSurah, activeVerseKey, activeVerseKeys, showTranslation, selectedTranslationId, evaluationResult, wordStatusMap, detectedMistakesList]);
 
     // ── Fetch Surahs list on mount ──
     useEffect(() => {
@@ -455,27 +461,30 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             const cleanQuery = cleanRecitationQuery(transcriptText);
             if (cleanQuery.length < 3) return null;
 
+            const allWords = cleanQuery.split(' ').filter(Boolean);
+            // If multi-verse recording (> 7 words), search with the opening 6 words to lock onto the starting Ayah
+            const primaryQuery = allWords.length > 7 ? allWords.slice(0, 6).join(' ') : cleanQuery;
+
             // Step 1: Global search query across all 6,236 verses
-            let searchRes = await axios.get(`https://api.quran.com/api/v4/search?q=${encodeURIComponent(cleanQuery)}&size=8`);
+            let searchRes = await axios.get(`https://api.quran.com/api/v4/search?q=${encodeURIComponent(primaryQuery)}&size=8`);
             let results = searchRes.data?.search?.results;
 
-            // Step 2: If no immediate results, query using the first 3-5 words
+            // Step 2: If no immediate results, query using the first 3-4 words
             if (!results || results.length === 0) {
-                const words = cleanQuery.split(' ').filter(Boolean);
-                if (words.length > 2) {
-                    const shortQuery = words.slice(0, Math.min(words.length, 4)).join(' ');
+                if (allWords.length > 2) {
+                    const shortQuery = allWords.slice(0, Math.min(allWords.length, 4)).join(' ');
                     searchRes = await axios.get(`https://api.quran.com/api/v4/search?q=${encodeURIComponent(shortQuery)}&size=8`);
                     results = searchRes.data?.search?.results;
                 }
             }
 
-            // Step 3: Rank results by word overlap to pick the EXACT intended ayah
+            // Step 3: Rank results by word overlap against opening words to pick the EXACT starting ayah
             if (results && results.length > 0) {
                 let bestMatch = results[0];
                 let highestScore = -1;
 
                 for (const r of results) {
-                    const score = scoreSearchMatch(cleanQuery, r.text);
+                    const score = scoreSearchMatch(primaryQuery, r.text);
                     if (score > highestScore) {
                         highestScore = score;
                         bestMatch = r;
@@ -504,19 +513,17 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         return null;
     };
 
-    // ── Recitation Analysis & Error Place Highlighting ──
+    // ── Multi-Verse Recitation Analysis (Harakaat, Wasl, Tajweed & Makharijul Huruf) ──
     const executeRecitationAnalysis = async (transcriptText = '') => {
         setIsAnalyzing(true);
         setLastSpokenTranscript(transcriptText);
         try {
             let detected = null;
             const trimmedTranscript = (transcriptText || '').trim();
-            // Only perform auto-detection if autoDetect is enabled AND transcript has content
             if (autoDetect && trimmedTranscript.length > 0) {
                 detected = await detectQuranVerseFromSpokenArabic(trimmedTranscript);
             }
 
-            // If Auto-Detect is ON and NO speech was captured at all, do NOT falsely default to Suratul Fatiha!
             if (autoDetect && trimmedTranscript.length === 0) {
                 preferAudioRecorderRef.current = true;
                 setSpeechDiagnostic('No Arabic speech captured by browser — switched to Audio AI mode. Please tap Start Reciting again.');
@@ -535,22 +542,19 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     tajweedRules: []
                 });
                 setWordStatusMap({});
+                setActiveVerseKeys([]);
                 setDetectedMistakesList([]);
                 return;
             }
 
-            // Target verse resolution:
-            // 1. If detected globally -> use detected verse & page
-            // 2. Otherwise -> use the user's selected/active particular verse!
             const targetSurahId = detected ? detected.surahId : selectedSurah;
-            const targetVerseKey = detected ? detected.verseKey : (activeVerseKey || `${selectedSurah}:${ayahFrom}`);
+            const startVerseKey = detected ? detected.verseKey : (activeVerseKey || `${selectedSurah}:${ayahFrom}`);
             let targetPage = detected ? detected.pageNumber : currentPage;
-            const ayahNum = detected ? detected.ayahNumber : Number(targetVerseKey.split(':')[1] || 1);
+            const startAyahNum = detected ? detected.ayahNumber : Number(startVerseKey.split(':')[1] || 1);
 
-            // If not detected, ensure we navigate to the exact page of targetVerseKey
-            if (!detected && targetVerseKey) {
+            if (!detected && startVerseKey) {
                 try {
-                    const pageLookup = await axios.get(`https://api.quran.com/api/v4/verses/by_key/${targetVerseKey}?fields=page_number`);
+                    const pageLookup = await axios.get(`https://api.quran.com/api/v4/verses/by_key/${startVerseKey}?fields=page_number`);
                     if (pageLookup.data?.verse?.page_number) {
                         targetPage = pageLookup.data.verse.page_number;
                     }
@@ -558,146 +562,196 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             }
 
             const surahObj = surahs.find(s => s.id === targetSurahId) || { name_simple: 'Surah', name_arabic: 'سورة' };
-            const labelText = `${surahObj.name_simple} (Ayah ${ayahNum}) ${detected ? '✨ Auto-Detected' : '🎯 Selected Verse'}`;
-            setLastCheckedText(labelText);
 
-            // Navigate Mushaf directly to the exact page of this verse
-            if (targetPage && targetPage !== currentPage) {
-                setCurrentPage(targetPage);
-            }
-            if (targetSurahId && targetSurahId !== selectedSurah) {
-                setSelectedSurah(targetSurahId);
-                setAyahFrom(ayahNum);
-                setAyahTo(ayahNum);
-            }
-            setActiveVerseKey(targetVerseKey);
-
-            // Fetch or resolve exact Uthmani & Tajweed text of the verse
-            let targetVerseObj = detected ? {
-                text_uthmani: detected.textUthmani,
-                text_uthmani_tajweed: detected.textTajweed
-            } : null;
-            if (!targetVerseObj?.text_uthmani) {
-                const foundV = verses.find(v => v.verse_key === targetVerseKey);
-                if (foundV) {
-                    targetVerseObj = foundV;
-                } else {
-                    try {
-                        const vRes = await axios.get(`https://api.quran.com/api/v4/verses/by_key/${targetVerseKey}?fields=text_uthmani,text_uthmani_tajweed`);
-                        targetVerseObj = vRes.data?.verse || { text_uthmani: '' };
-                    } catch (_e) {
-                        targetVerseObj = { text_uthmani: '' };
-                    }
-                }
-            }
-
-            // Word-by-word comparison, Tajweed & Makharijul Huruf error detection
-            const verseWordObjs = getVerseWords(targetVerseObj);
-            const totalWords = Math.max(verseWordObjs.length, 1);
+            // Prepare spoken words (both raw with harakaat and normalized without harakaat)
+            const rawSpokenWords = trimmedTranscript
+                .replace(/^(أعوذ بالله من الشيطان الرجيم|اعوذ بالله من الشيطان الرجيم)\s*/, '')
+                .split(' ')
+                .filter(Boolean);
             const cleanSpoken = cleanRecitationQuery(transcriptText);
             const normalizedSpokenWords = cleanSpoken.split(' ').filter(Boolean);
             const noSpeechDetected = normalizedSpokenWords.length === 0;
 
+            // Fetch consecutive verses in the same Surah so we evaluate ALL verses recited in the recording!
+            let candidateVerses = [];
+            try {
+                const batchPage = Math.max(1, Math.ceil(startAyahNum / 25));
+                const chRes = await axios.get(`https://api.quran.com/api/v4/verses/by_chapter/${targetSurahId}?per_page=25&page=${batchPage}&fields=text_uthmani,text_uthmani_tajweed,page_number`);
+                const chVerses = chRes.data?.verses || [];
+                candidateVerses = chVerses.filter(v => Number(v.verse_key.split(':')[1]) >= startAyahNum).slice(0, 15);
+            } catch (_e) {}
+
+            if (candidateVerses.length === 0) {
+                let fallbackObj = detected ? {
+                    verse_key: startVerseKey,
+                    text_uthmani: detected.textUthmani,
+                    text_uthmani_tajweed: detected.textTajweed,
+                    page_number: targetPage
+                } : verses.find(v => v.verse_key === startVerseKey);
+                if (!fallbackObj?.text_uthmani) {
+                    try {
+                        const vRes = await axios.get(`https://api.quran.com/api/v4/verses/by_key/${startVerseKey}?fields=text_uthmani,text_uthmani_tajweed,page_number`);
+                        fallbackObj = vRes.data?.verse;
+                    } catch (_e) {}
+                }
+                if (fallbackObj) candidateVerses = [fallbackObj];
+            }
+
+            // Evaluate sequentially across all verses present in the recording
             const statusMap = {};
             const mistakesList = [];
+            const allMatchedVerseWordObjs = [];
+            const matchedVerseKeys = [];
+            let totalWords = 0;
             let correctCount = 0;
             let wrongCount = 0;
             let skippedCount = 0;
             let spokenCursor = 0;
 
-            verseWordObjs.forEach((wordObj, idx) => {
-                const rawWord = wordObj.plain;
-                const cleanWord = normalizeArabic(rawWord);
-                const wordKey = `${targetVerseKey}_${idx}`;
-                const nextPlain = verseWordObjs[idx + 1]?.plain || '';
-                const wordTajweedRules = extractWordTajweedRules(wordObj.html, rawWord, nextPlain);
+            for (let vIdx = 0; vIdx < candidateVerses.length; vIdx++) {
+                const vObj = candidateVerses[vIdx];
+                const vWordObjs = getVerseWords(vObj);
+                if (vWordObjs.length === 0) continue;
 
-                if (noSpeechDetected) {
-                    statusMap[wordKey] = 'skipped';
-                    skippedCount += 1;
-                } else {
-                    // Sequential window alignment: search nearby spoken words first for higher accuracy
-                    const windowStart = Math.max(0, spokenCursor - 1);
-                    const windowEnd = Math.min(normalizedSpokenWords.length, spokenCursor + 4);
-                    let maxSim = 0;
-                    let bestSpokenW = '';
-                    let bestSpokenIdx = -1;
-
-                    for (let sIdx = windowStart; sIdx < windowEnd; sIdx++) {
-                        const sim = getWordSimilarity(cleanWord, normalizedSpokenWords[sIdx]);
-                        if (sim > maxSim) {
-                            maxSim = sim;
-                            bestSpokenW = normalizedSpokenWords[sIdx];
-                            bestSpokenIdx = sIdx;
+                // For subsequent verses (vIdx > 0), only include if spoken words actually continue into this verse!
+                if (vIdx > 0) {
+                    if (noSpeechDetected || spokenCursor >= normalizedSpokenWords.length) break;
+                    const remainingSpoken = normalizedSpokenWords.slice(spokenCursor);
+                    let probeHits = 0;
+                    vWordObjs.forEach((wObj) => {
+                        const cw = normalizeArabic(wObj.plain);
+                        if (remainingSpoken.some(sw => getWordSimilarity(cw, sw) >= 0.72)) {
+                            probeHits += 1;
                         }
-                    }
+                    });
+                    const minHitsNeeded = vWordObjs.length <= 3 ? 1 : 2;
+                    if (probeHits < minHitsNeeded) break;
+                }
 
-                    // Fallback full-transcript check if window didn't find a strong match
-                    if (maxSim < 0.70) {
-                        for (let sIdx = 0; sIdx < normalizedSpokenWords.length; sIdx++) {
+                matchedVerseKeys.push(vObj.verse_key);
+                totalWords += vWordObjs.length;
+                vWordObjs.forEach(w => allMatchedVerseWordObjs.push(w));
+
+                vWordObjs.forEach((wordObj, idx) => {
+                    const rawWord = wordObj.plain;
+                    const cleanWord = normalizeArabic(rawWord);
+                    const wordKey = `${vObj.verse_key}_${idx}`;
+                    const nextPlain = vWordObjs[idx + 1]?.plain || '';
+                    const wordTajweedRules = extractWordTajweedRules(wordObj.html, rawWord, nextPlain);
+
+                    if (noSpeechDetected) {
+                        statusMap[wordKey] = 'skipped';
+                        skippedCount += 1;
+                    } else {
+                        const windowStart = Math.max(0, spokenCursor - 1);
+                        const windowEnd = Math.min(normalizedSpokenWords.length, spokenCursor + 5);
+                        let maxSim = 0;
+                        let bestSpokenW = '';
+                        let bestRawSpokenW = '';
+                        let bestSpokenIdx = -1;
+
+                        for (let sIdx = windowStart; sIdx < windowEnd; sIdx++) {
                             const sim = getWordSimilarity(cleanWord, normalizedSpokenWords[sIdx]);
                             if (sim > maxSim) {
                                 maxSim = sim;
                                 bestSpokenW = normalizedSpokenWords[sIdx];
+                                bestRawSpokenW = rawSpokenWords[sIdx] || '';
                                 bestSpokenIdx = sIdx;
                             }
                         }
-                    }
 
-                    if (maxSim >= 0.75) {
-                        statusMap[wordKey] = 'correct';
-                        correctCount += 1;
-                        if (bestSpokenIdx >= spokenCursor) spokenCursor = bestSpokenIdx + 1;
-                    } else if (maxSim >= 0.35) {
-                        statusMap[wordKey] = 'mistake';
-                        wrongCount += 1;
-                        if (bestSpokenIdx >= spokenCursor) spokenCursor = bestSpokenIdx + 1;
-                        const diagnosis = diagnoseMakhrajAndTajweed(cleanWord, bestSpokenW, wordTajweedRules);
-                        mistakesList.push({
-                            word: rawWord,
-                            cleanWord,
-                            spokenWord: bestSpokenW,
-                            wordIndex: idx + 1,
-                            verseKey: targetVerseKey,
-                            surahTitle: surahObj.name_simple,
-                            makhrajHints: diagnosis.makhrajHints,
-                            tajweedTip: diagnosis.tajweedTip
-                        });
-                    } else {
-                        statusMap[wordKey] = 'skipped';
-                        skippedCount += 1;
-                        const diagnosis = diagnoseMakhrajAndTajweed(cleanWord, '', wordTajweedRules);
-                        mistakesList.push({
-                            word: rawWord,
-                            cleanWord,
-                            wordIndex: idx + 1,
-                            verseKey: targetVerseKey,
-                            surahTitle: surahObj.name_simple,
-                            isSkipped: true,
-                            makhrajHints: diagnosis.makhrajHints,
-                            tajweedTip: diagnosis.tajweedTip
-                        });
-                    }
-                }
-            });
+                        if (maxSim < 0.80) {
+                            for (let sIdx = 0; sIdx < normalizedSpokenWords.length; sIdx++) {
+                                const sim = getWordSimilarity(cleanWord, normalizedSpokenWords[sIdx]);
+                                if (sim > maxSim) {
+                                    maxSim = sim;
+                                    bestSpokenW = normalizedSpokenWords[sIdx];
+                                    bestRawSpokenW = rawSpokenWords[sIdx] || '';
+                                    bestSpokenIdx = sIdx;
+                                }
+                            }
+                        }
 
-            const verseTajweedRules = extractVerseTajweedSummary(verseWordObjs);
-            const accuracy = noSpeechDetected
+                        // Stricter letter accuracy (0.85 for short words, 0.80 for >= 6 chars) + Harakaat check
+                        const correctThreshold = cleanWord.length <= 5 ? 0.85 : 0.80;
+                        const harakaatIssue = maxSim >= correctThreshold ? compareHarakaat(rawWord, bestRawSpokenW) : null;
+
+                        if (maxSim >= correctThreshold && !harakaatIssue) {
+                            statusMap[wordKey] = 'correct';
+                            correctCount += 1;
+                            if (bestSpokenIdx >= spokenCursor) spokenCursor = bestSpokenIdx + 1;
+                        } else if (maxSim >= 0.35) {
+                            statusMap[wordKey] = 'mistake';
+                            wrongCount += 1;
+                            if (bestSpokenIdx >= spokenCursor) spokenCursor = bestSpokenIdx + 1;
+                            const diagnosis = diagnoseMakhrajAndTajweed(cleanWord, bestSpokenW, wordTajweedRules);
+                            const makhrajList = harakaatIssue
+                                ? [harakaatIssue, ...diagnosis.makhrajHints]
+                                : diagnosis.makhrajHints;
+                            mistakesList.push({
+                                word: rawWord,
+                                cleanWord,
+                                spokenWord: bestSpokenW,
+                                wordIndex: idx + 1,
+                                verseKey: vObj.verse_key,
+                                surahTitle: surahObj.name_simple,
+                                makhrajHints: makhrajList,
+                                tajweedTip: diagnosis.tajweedTip
+                            });
+                        } else {
+                            statusMap[wordKey] = 'skipped';
+                            skippedCount += 1;
+                            const diagnosis = diagnoseMakhrajAndTajweed(cleanWord, '', wordTajweedRules);
+                            mistakesList.push({
+                                word: rawWord,
+                                cleanWord,
+                                wordIndex: idx + 1,
+                                verseKey: vObj.verse_key,
+                                surahTitle: surahObj.name_simple,
+                                isSkipped: true,
+                                makhrajHints: diagnosis.makhrajHints,
+                                tajweedTip: diagnosis.tajweedTip
+                            });
+                        }
+                    }
+                });
+            }
+
+            const endAyahNum = matchedVerseKeys.length > 0
+                ? Number(matchedVerseKeys[matchedVerseKeys.length - 1].split(':')[1])
+                : startAyahNum;
+            const ayatRangeStr = startAyahNum === endAyahNum ? `${startAyahNum}` : `${startAyahNum}-${endAyahNum}`;
+            const labelText = `${surahObj.name_simple} (Ayat ${ayatRangeStr}) ${detected ? '✨ Auto-Detected' : '🎯 Selected Verse'}`;
+            setLastCheckedText(labelText);
+
+            if (targetPage && targetPage !== currentPage) {
+                setCurrentPage(targetPage);
+            }
+            if (targetSurahId && targetSurahId !== selectedSurah) {
+                setSelectedSurah(targetSurahId);
+            }
+            setAyahFrom(startAyahNum);
+            setAyahTo(endAyahNum);
+            setActiveVerseKey(startVerseKey);
+            setActiveVerseKeys(matchedVerseKeys.length > 0 ? matchedVerseKeys : [startVerseKey]);
+
+            const verseTajweedRules = extractVerseTajweedSummary(allMatchedVerseWordObjs);
+            const accuracy = noSpeechDetected || totalWords === 0
                 ? 0
                 : Math.min(100, Math.max(0, Math.round((correctCount / totalWords) * 100)));
 
             const newEval = {
                 surahTitle: surahObj.name_simple,
                 surahArabic: surahObj.name_arabic,
-                verseKey: targetVerseKey,
-                ayatCount: 1,
+                verseKey: `${targetSurahId}:${ayatRangeStr}`,
+                ayatCount: Math.max(1, matchedVerseKeys.length),
                 isAutoDetected: Boolean(detected),
                 noSpeechDetected,
                 accuracy: accuracy,
                 correct: correctCount,
                 wrong: wrongCount,
                 missed: skippedCount,
-                compareAyahNumber: ayahNum,
+                compareAyahNumber: startAyahNum,
                 tajweedRules: verseTajweedRules
             };
 
@@ -705,24 +759,23 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             setDetectedMistakesList(mistakesList);
             setEvaluationResult(newEval);
 
-            // Record in Recent Sessions history
             const newSession = {
                 id: Date.now(),
                 surahId: targetSurahId,
                 surahName: surahObj.name_simple,
-                ayatRange: `${ayahNum}-${ayahNum}`,
+                ayatRange: startAyahNum === endAyahNum ? `${startAyahNum}-${startAyahNum}` : ayatRangeStr,
                 page: targetPage,
                 accuracy: accuracy,
-                words: `${correctCount}/${totalWords}`,
+                words: `${correctCount}/${Math.max(1, totalWords)}`,
                 date: 'Just now'
             };
             setRecentSessions(prev => [newSession, ...prev.slice(0, 9)]);
 
-            // Broadcast real-time sync to peer board (Student or Tutor)
             broadcastSync({
                 page: targetPage,
                 surah: targetSurahId,
-                activeVerseKey: targetVerseKey,
+                activeVerseKey: startVerseKey,
+                activeVerseKeys: matchedVerseKeys.length > 0 ? matchedVerseKeys : [startVerseKey],
                 evaluationResult: newEval,
                 wordStatusMap: statusMap,
                 detectedMistakesList: mistakesList
@@ -800,9 +853,11 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         spokenArabicTranscriptRef.current = '';
         accumulatedFinalRef.current = '';
         setActiveVerseKey(null);
+        setActiveVerseKeys([]);
         setLastCheckedText('Ready to recite any Surah & Ayah');
         broadcastSync({
             activeVerseKey: null,
+            activeVerseKeys: [],
             evaluationResult: null,
             wordStatusMap: {},
             detectedMistakesList: []
@@ -1343,7 +1398,12 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                             <div>
                                 <div className="flex items-center gap-2">
                                     <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
-                                        Surah {evaluationResult.surahTitle} ({evaluationResult.compareAyahNumber || '1'})
+                                        Surah {evaluationResult.surahTitle} ({evaluationResult.verseKey || evaluationResult.compareAyahNumber || '1'})
+                                        {evaluationResult.ayatCount > 1 && (
+                                            <span className="ml-1.5 text-xs font-bold text-emerald-700">
+                                                ({evaluationResult.ayatCount} ayat)
+                                            </span>
+                                        )}
                                     </h3>
                                     {evaluationResult.isAutoDetected ? (
                                         <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
@@ -1670,12 +1730,12 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                         >
                             {verses.map((v, vIndex) => {
                                 const isBlurred = readingMode === 'blurred' && !unblurredVerses[v.verse_key];
-                                const isDetected = activeVerseKey === v.verse_key;
+                                const isDetected = activeVerseKey === v.verse_key || activeVerseKeys.includes(v.verse_key);
                                 const [vSurahIdStr, ayahNumber] = v.verse_key.split(':');
                                 const vSurahId = Number(vSurahIdStr);
                                 const vSurahObj = surahs.find(s => s.id === vSurahId);
                                 const isSurahStart = ayahNumber === '1';
-                                const hasActiveFocus = Boolean(activeVerseKey || evaluationResult);
+                                const hasActiveFocus = Boolean(activeVerseKey || activeVerseKeys.length > 0 || evaluationResult);
 
                                 // Unified Tajweed-aligned word list
                                 const wordsArray = getVerseWords(v);

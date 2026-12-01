@@ -125,6 +125,15 @@ export const TAJWEED_RULE_CATALOG = {
         makhraj: 'Al-Lisan / Ash-Shafatan',
         color: '#0284c7',
         tip: 'Release the sakin letter (ق ط ب ج د) with a clear echoing bounce without adding a vowel.'
+    },
+    ham_wasl: {
+        id: 'ham_wasl',
+        name: 'Hamzatul Wasl (Connecting Alef)',
+        arabic: 'هَمْزَةُ الْوَصْل (ٱ)',
+        harakat: 'Drop in Connection',
+        makhraj: 'Al-Halq (Only on Start)',
+        color: '#94a3b8',
+        tip: 'Drop the Alif sound when connecting from the previous word; pronounce it only when starting on this word.'
     }
 };
 
@@ -271,4 +280,48 @@ export const diagnoseMakhrajAndTajweed = (expectedClean, spokenClean, wordTajwee
         makhrajHints,
         tajweedTip
     };
+};
+
+const HARAKA_NAMES = {
+    '\u064E': 'Fatha (ـَ)',
+    '\u064F': 'Damma (ـُ)',
+    '\u0650': 'Kasra (ـِ)',
+    '\u0652': 'Sukun (ـْ)',
+    '\u0651': 'Shaddah (ـّ)',
+    '\u064B': 'Tanween Fath (ـً)',
+    '\u064C': 'Tanween Damm (ـٌ)',
+    '\u064D': 'Tanween Kasr (ـٍ)'
+};
+
+const extractHarakatSequence = (word) => {
+    if (!word) return [];
+    const seq = [];
+    for (const ch of word) {
+        if (HARAKA_NAMES[ch]) seq.push(ch);
+    }
+    return seq;
+};
+
+/**
+ * Checks Harakaat (Fatha/Kasra/Damma/Sukun/Shaddah/Tanween) & Hamzatul Wasl
+ * whenever the speech recognizer/AI returns vowelized Arabic.
+ */
+export const compareHarakaat = (expectedPlain, spokenRaw) => {
+    if (!expectedPlain || !spokenRaw) return null;
+    const spokenSeq = extractHarakatSequence(spokenRaw);
+    if (spokenSeq.length === 0) return null; // Unvowelized transcript — skip harakaat penalty
+
+    const expectedSeq = extractHarakatSequence(expectedPlain);
+    if (expectedSeq.length === 0) return null;
+
+    const minLen = Math.min(expectedSeq.length, spokenSeq.length);
+    for (let i = 0; i < minLen; i++) {
+        if (expectedSeq[i] !== spokenSeq[i]) {
+            return `Harakaat mismatch: expected ${HARAKA_NAMES[expectedSeq[i]]}, heard ${HARAKA_NAMES[spokenSeq[i]]}`;
+        }
+    }
+    if (expectedSeq.includes('\u0651') && !spokenSeq.includes('\u0651')) {
+        return 'Harakaat mismatch: missing Shaddah (ـّ) emphasis';
+    }
+    return null;
 };

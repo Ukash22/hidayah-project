@@ -150,7 +150,7 @@ class QuranTranscribeView(APIView):
                     data={
                         'model': 'whisper-large-v3',
                         'language': 'ar',
-                        'prompt': 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ قُلْ هُوَ اللَّهُ أَحَدٌ تَبَارَكَ الَّذِي بِيَدِهِ الْمُلْكُ',
+                        'prompt': 'تلاوة القرآن الكريم بالتشكيل والحركات. اكتب ما يُنطق بدقة.',
                     },
                     timeout=20,
                 )
@@ -206,7 +206,7 @@ class QuranTranscribeView(APIView):
                 payload = {
                     "contents": [{
                         "parts": [
-                            {"text": "Transcribe ONLY the exact Arabic Quran words spoken in this audio. Output plain Arabic text only, no translation, no commentary."},
+                            {"text": "Transcribe EVERY Arabic word spoken in this entire audio recording literally with full Arabic Harakaat/Tashkeel (Fatha, Kasra, Damma, Sukun, Shaddah). Do NOT auto-correct pronunciation mistakes or missing words; write exactly what the speaker pronounced. Output Arabic text only."},
                             {"inline_data": {"mime_type": content_type, "data": audio_b64}}
                         ]
                     }]

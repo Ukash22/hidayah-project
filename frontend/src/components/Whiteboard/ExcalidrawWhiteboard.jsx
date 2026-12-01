@@ -393,11 +393,13 @@ const ExcalidrawWhiteboard = ({
     const sendMessageRef = useRef(null);
     const userNameRef    = useRef(userName);
     const activeStudentIdRef = useRef(activeStudentId);
+    const activeTabRef   = useRef(activeTab);
 
     useEffect(() => { roleRef.current = (role || 'STUDENT').toUpperCase(); }, [role]);
     useEffect(() => { isSlowModeRef.current = isSlowMode; }, [isSlowMode]);
     useEffect(() => { userNameRef.current = userName; },  [userName]);
     useEffect(() => { activeStudentIdRef.current = activeStudentId; }, [activeStudentId]);
+    useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
 
     // Thumbnail export debounce — heavy SVG work runs off the draw hot-path
     const thumbDebounceRef = useRef(null);
@@ -774,6 +776,9 @@ const ExcalidrawWhiteboard = ({
                         }
                     }
                     setTeacherBoardSnapshot(payload.snapshot);
+                    if (teacherViewAPIRef.current && payload.snapshot) {
+                        try { teacherViewAPIRef.current.updateScene({ elements: payload.snapshot }); } catch (_e) {}
+                    }
                     setHasUnseenTeacherUpdates(true);
                 }
             }
@@ -792,7 +797,7 @@ const ExcalidrawWhiteboard = ({
         const throttleMs = (roleRef.current === 'STUDENT' && isSlowModeRef.current) ? 5000 : 400;
         const elapsed = now - lastSyncTime.current;
 
-        if (roleRef.current === 'TUTOR' || roleRef.current === 'ADMIN') {
+        if ((roleRef.current === 'TUTOR' || roleRef.current === 'ADMIN') && activeTabRef.current === 'my_board') {
             if (elapsed >= throttleMs) {
                 if (syncTrailingTimerRef.current) {
                     clearTimeout(syncTrailingTimerRef.current);
@@ -805,7 +810,9 @@ const ExcalidrawWhiteboard = ({
                 if (!syncTrailingTimerRef.current) {
                     const delay = Math.max(throttleMs - elapsed, 50);
                     syncTrailingTimerRef.current = setTimeout(() => {
-                        broadcastTeacherSnapshot(latestElementsRef.current);
+                        if (activeTabRef.current === 'my_board') {
+                            broadcastTeacherSnapshot(latestElementsRef.current);
+                        }
                         syncTrailingTimerRef.current = null;
                     }, delay);
                 }
