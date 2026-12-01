@@ -351,13 +351,19 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         return () => { isMounted = false; };
     }, [currentPage, selectedTranslationId]);
 
-    // ── Audio playback controls ──
+    // ── Audio playback controls (single verse & sequential multi-verse queue) ──
+    const playQueueRef = useRef([]);
+
     const pauseAudio = useCallback(() => {
+        playQueueRef.current = [];
         audioRef.current.pause();
         setIsPlaying(false);
     }, []);
 
-    const playVerse = useCallback(async (verseKey) => {
+    const playVerse = useCallback(async (verseKey, preserveQueue = false) => {
+        if (!preserveQueue) {
+            playQueueRef.current = [];
+        }
         try {
             setActiveVerseKey(verseKey);
             setIsPlaying(true);
@@ -387,8 +393,27 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
         }
     }, [selectedReciter, playbackSpeed, broadcastSync]);
 
+    const playVerseSequence = useCallback((verseKeysList = []) => {
+        const cleaned = verseKeysList.filter(Boolean);
+        if (cleaned.length === 0) return;
+        playQueueRef.current = cleaned.slice(1);
+        playVerse(cleaned[0], true);
+    }, [playVerse]);
+
+    const playVerseRef = useRef(playVerse);
+    useEffect(() => { playVerseRef.current = playVerse; }, [playVerse]);
+
     useEffect(() => {
-        const handleEnded = () => setIsPlaying(false);
+        const handleEnded = () => {
+            if (playQueueRef.current && playQueueRef.current.length > 0) {
+                const nextKey = playQueueRef.current.shift();
+                if (nextKey) {
+                    playVerseRef.current(nextKey, true);
+                    return;
+                }
+            }
+            setIsPlaying(false);
+        };
         const el = audioRef.current;
         el.addEventListener('ended', handleEnded);
         return () => el.removeEventListener('ended', handleEnded);
@@ -1524,11 +1549,23 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={() => {
-                                    if (verses.length > 0) playVerse(activeVerseKey || verses[0].verse_key);
+                                    if (isPlaying) {
+                                        pauseAudio();
+                                        return;
+                                    }
+                                    if (activeVerseKeys && activeVerseKeys.length > 0) {
+                                        playVerseSequence(activeVerseKeys);
+                                    } else if (verses.length > 0) {
+                                        playVerse(activeVerseKey || verses[0].verse_key);
+                                    }
                                 }}
                                 className="px-3.5 py-1.5 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition-all touch-manipulation"
                             >
-                                <span>▶ Compare with Sheikh ({evaluationResult.compareAyahNumber || '1'})</span>
+                                <span>
+                                    {isPlaying
+                                        ? '⏸ Stop Sheikh'
+                                        : `▶ Compare with Sheikh (${evaluationResult.verseKey || evaluationResult.compareAyahNumber || '1'})`}
+                                </span>
                             </button>
                             <span className="text-xs font-bold px-2 py-1 bg-gray-100 text-gray-700 rounded-lg">1x</span>
                         </div>
