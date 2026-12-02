@@ -308,6 +308,8 @@ const ExcalidrawWhiteboard = ({
         pagesRef.current = pagesRef.current.map((p, i) => i === idx ? { ...p, elements } : p);
     }, [excalidrawAPI]);
 
+    const broadcastTeacherSnapshotRef = useRef(null);
+
     const goToPage = useCallback((idx) => {
         if (!excalidrawAPI) return;
         saveCurrentPageElements();
@@ -318,9 +320,9 @@ const ExcalidrawWhiteboard = ({
         const targetElements = target.elements || [];
         excalidrawAPI.updateScene({ elements: targetElements });
         if ((roleRef.current === 'TUTOR' || roleRef.current === 'ADMIN') && activeTabRef.current === 'my_board') {
-            broadcastTeacherSnapshot(targetElements, true);
+            broadcastTeacherSnapshotRef.current?.(targetElements, true);
         }
-    }, [excalidrawAPI, saveCurrentPageElements, broadcastTeacherSnapshot]);
+    }, [excalidrawAPI, saveCurrentPageElements]);
 
     const handleAddPage = useCallback(() => {
         if (!excalidrawAPI) return;
@@ -333,10 +335,10 @@ const ExcalidrawWhiteboard = ({
         setCurrentPageIdx(newIdx);
         excalidrawAPI.updateScene({ elements: [] });
         if ((roleRef.current === 'TUTOR' || roleRef.current === 'ADMIN') && activeTabRef.current === 'my_board') {
-            broadcastTeacherSnapshot([], true);
+            broadcastTeacherSnapshotRef.current?.([], true);
         }
         toast.success(`Page ${newIdx + 1} added!`);
-    }, [excalidrawAPI, saveCurrentPageElements, broadcastTeacherSnapshot, toast]);
+    }, [excalidrawAPI, saveCurrentPageElements, toast]);
 
     const handlePrevPage = useCallback(() => {
         if (currentPageIdxRef.current > 0) goToPage(currentPageIdxRef.current - 1);
@@ -523,6 +525,7 @@ const ExcalidrawWhiteboard = ({
             files: files
         }));
     }, []);
+    broadcastTeacherSnapshotRef.current = broadcastTeacherSnapshot;
 
     const scheduleThumbnailExport = useCallback(() => {
         // Debounce: cancel any pending export and schedule a new one
