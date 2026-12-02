@@ -313,9 +313,14 @@ const ExcalidrawWhiteboard = ({
         saveCurrentPageElements();
         const target = pagesRef.current[idx];
         if (!target) return;
+        currentPageIdxRef.current = idx;
         setCurrentPageIdx(idx);
-        excalidrawAPI.updateScene({ elements: target.elements || [] });
-    }, [excalidrawAPI, saveCurrentPageElements]);
+        const targetElements = target.elements || [];
+        excalidrawAPI.updateScene({ elements: targetElements });
+        if ((roleRef.current === 'TUTOR' || roleRef.current === 'ADMIN') && activeTabRef.current === 'my_board') {
+            broadcastTeacherSnapshot(targetElements, true);
+        }
+    }, [excalidrawAPI, saveCurrentPageElements, broadcastTeacherSnapshot]);
 
     const handleAddPage = useCallback(() => {
         if (!excalidrawAPI) return;
@@ -324,10 +329,14 @@ const ExcalidrawWhiteboard = ({
         const newPage = { id: `page-${Date.now()}`, name: `Page ${newIdx + 1}`, elements: [] };
         setPages(prev => [...prev, newPage]);
         pagesRef.current = [...pagesRef.current, newPage];
+        currentPageIdxRef.current = newIdx;
         setCurrentPageIdx(newIdx);
         excalidrawAPI.updateScene({ elements: [] });
+        if ((roleRef.current === 'TUTOR' || roleRef.current === 'ADMIN') && activeTabRef.current === 'my_board') {
+            broadcastTeacherSnapshot([], true);
+        }
         toast.success(`Page ${newIdx + 1} added!`);
-    }, [excalidrawAPI, saveCurrentPageElements, toast]);
+    }, [excalidrawAPI, saveCurrentPageElements, broadcastTeacherSnapshot, toast]);
 
     const handlePrevPage = useCallback(() => {
         if (currentPageIdxRef.current > 0) goToPage(currentPageIdxRef.current - 1);
@@ -341,8 +350,14 @@ const ExcalidrawWhiteboard = ({
     const [studentThumbnails, setStudentThumbnails] = useState({});
     const [activeStudentId, setActiveStudentId] = useState(null);
     const [teacherBoardSnapshot, setTeacherBoardSnapshot] = useState(null);
+    const [teacherPages, setTeacherPages] = useState([{ id: 'page-1', name: 'Page 1', elements: [] }]);
+    const [teacherPageIdx, setTeacherPageIdx] = useState(0);
+    const teacherPageIdxRef = useRef(0);
+    const tutorOwnBoardRef = useRef(null);
     const accumulatedTeacherFilesRef = useRef({});
     const [hasUnseenTeacherUpdates, setHasUnseenTeacherUpdates] = useState(false);
+
+    useEffect(() => { teacherPageIdxRef.current = teacherPageIdx; }, [teacherPageIdx]);
 
     const [isLocked, setIsLocked] = useState(false);
     const [isSlowMode, setIsSlowMode] = useState(false);
@@ -493,11 +508,18 @@ const ExcalidrawWhiteboard = ({
 
         const api = excalidrawAPIRef.current;
         const files = api?.getFiles ? api.getFiles() : {};
+        const activeIdx = currentPageIdxRef.current;
+        const updatedPages = pagesRef.current.map((p, i) =>
+            i === activeIdx ? { ...p, elements } : p
+        );
+        pagesRef.current = updatedPages;
 
         sendMessageRef.current?.(JSON.stringify({
             type: 'draw',
             is_teacher_snapshot: true,
             snapshot: elements,
+            pages: updatedPages,
+            activePageIdx: activeIdx,
             files: files
         }));
     }, []);
@@ -755,7 +777,7 @@ const ExcalidrawWhiteboard = ({
                         }
                     }));
 
-                    if (activeStudentIdRef.current === studentId && api) {
+                    if (activeTabRef.current === 'student_view' && activeStudentIdRef.current === studentId && api) {
                         if (payload.files && Object.keys(payload.files).length > 0) {
                             try { api.addFiles(Object.values(payload.files)); } catch (_e) {}
                         }
@@ -775,9 +797,23 @@ const ExcalidrawWhiteboard = ({
                             try { teacherViewAPIRef.current.addFiles(Object.values(payload.files)); } catch (_e) {}
                         }
                     }
-                    setTeacherBoardSnapshot(payload.snapshot);
-                    if (teacherViewAPIRef.current && payload.snapshot) {
-                        try { teacherViewAPIRef.current.updateScene({ elements: payload.snapshot }); } catch (_e) {}
+                    if (Array.isArray(payload.pages) && payload.pages.length > 0) {
+                        setTeacherPages(payload.pages);
+                        const nextIdx = typeof payload.activePageIdx === 'number'
+                            ? Math.min(payload.activePageIdx, payload.pages.length - 1)
+                            : 0;
+                        teacherPageIdxRef.current = nextIdx;
+                        setTeacherPageIdx(nextIdx);
+                        const activeElements = payload.pages[nextIdx]?.elements || payload.snapshot || [];
+                        setTeacherBoardSnapshot(activeElements);
+                        if (teacherViewAPIRef.current) {
+                            try { teacherViewAPIRef.current.updateScene({ elements: activeElements }); } catch (_e) {}
+                        }
+                    } else {
+                        setTeacherBoardSnapshot(payload.snapshot);
+                        if (teacherViewAPIRef.current && payload.snapshot) {
+                            try { teacherViewAPIRef.current.updateScene({ elements: payload.snapshot }); } catch (_e) {}
+                        }
                     }
                     setHasUnseenTeacherUpdates(true);
                 }
@@ -919,16 +955,45 @@ const ExcalidrawWhiteboard = ({
     const handleJoinStudent = (id) => {
         const studentData = studentThumbnails[id];
         if (!studentData) return;
+        // Preserve the Tutor's own board before switching to coach a student
+        if (activeTabRef.current === 'my_board' && excalidrawAPIRef.current) {
+            tutorOwnBoardRef.current = excalidrawAPIRef.current.getSceneElements();
+            saveCurrentPageElements();
+        }
+        activeStudentIdRef.current = id;
         setActiveStudentId(id);
+        activeTabRef.current = 'student_view';
         setActiveTab('student_view');
         if (excalidrawAPI) {
             if (studentData.files && Object.keys(studentData.files).length > 0) {
                 try { excalidrawAPI.addFiles(Object.values(studentData.files)); } catch (_e) {}
             }
-            if (studentData.snapshot) {
-                excalidrawAPI.updateScene({ elements: studentData.snapshot });
-            }
+            excalidrawAPI.updateScene({ elements: studentData.snapshot || [] });
         }
+    };
+
+    const handleReturnToTeacherBoard = () => {
+        activeStudentIdRef.current = null;
+        setActiveStudentId(null);
+        activeTabRef.current = 'my_board';
+        setActiveTab('my_board');
+        if (excalidrawAPIRef.current) {
+            const savedElements = tutorOwnBoardRef.current
+                ?? pagesRef.current[currentPageIdxRef.current]?.elements
+                ?? [];
+            excalidrawAPIRef.current.updateScene({ elements: savedElements });
+        }
+    };
+
+    const handleOpenStudentsTab = () => {
+        if (activeTabRef.current === 'my_board' && excalidrawAPIRef.current) {
+            tutorOwnBoardRef.current = excalidrawAPIRef.current.getSceneElements();
+            saveCurrentPageElements();
+        }
+        activeStudentIdRef.current = null;
+        setActiveStudentId(null);
+        activeTabRef.current = 'my_class';
+        setActiveTab('my_class');
     };
 
     const sendReaction = (clientId, emoji) => {
@@ -1043,7 +1108,7 @@ const ExcalidrawWhiteboard = ({
                     ) : (
                         <div className="flex bg-slate-800/90 p-0.5 rounded-xl border border-slate-700/80">
                             <button
-                                onClick={() => setActiveTab('my_board')}
+                                onClick={handleReturnToTeacherBoard}
                                 className={`px-2.5 sm:px-3.5 py-1 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all ${
                                     activeTab === 'my_board' ? 'bg-white text-slate-900 shadow-md' : 'text-slate-400 hover:text-white'
                                 }`}
@@ -1051,7 +1116,7 @@ const ExcalidrawWhiteboard = ({
                                 👨‍🏫 Teacher Board
                             </button>
                             <button
-                                onClick={() => setActiveTab('my_class')}
+                                onClick={handleOpenStudentsTab}
                                 className={`relative px-2.5 sm:px-3.5 py-1 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all ${
                                     activeTab === 'my_class' ? 'bg-white text-slate-900 shadow-md' : 'text-slate-400 hover:text-white'
                                 }`}
@@ -1070,7 +1135,7 @@ const ExcalidrawWhiteboard = ({
                         <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/20 text-emerald-300 rounded-lg border border-emerald-500/40 text-[11px] font-bold">
                             <span>👁️ Coaching: {activeStudentId ? studentThumbnails[activeStudentId]?.name : 'Student'}</span>
                             <button 
-                                onClick={() => setActiveTab('my_class')}
+                                onClick={handleOpenStudentsTab}
                                 className="hover:text-white font-bold ml-1 text-xs"
                                 title="Return to student list"
                             >
@@ -1547,8 +1612,71 @@ const ExcalidrawWhiteboard = ({
                                 },
                             }}
                         />
-                        <div className="absolute top-4 left-4 bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg z-50">
-                            Teacher's Live Board (Read-Only)
+                        <div className="absolute top-3 left-3 right-3 sm:right-auto flex flex-wrap items-center gap-2 z-50">
+                            <div className="bg-emerald-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-lg flex items-center gap-2">
+                                <span>👨‍🏫 Teacher's Live Board (Read-Only)</span>
+                            </div>
+
+                            {teacherPages.length > 1 && (
+                                <div className="bg-slate-900/95 backdrop-blur-md text-white px-2.5 py-1.5 rounded-xl border border-slate-700 shadow-lg flex items-center gap-1.5 text-xs font-bold">
+                                    <button
+                                        onClick={() => {
+                                            if (teacherPageIdx > 0) {
+                                                const prev = teacherPageIdx - 1;
+                                                setTeacherPageIdx(prev);
+                                                teacherPageIdxRef.current = prev;
+                                                const els = teacherPages[prev]?.elements || [];
+                                                setTeacherBoardSnapshot(els);
+                                                teacherViewAPIRef.current?.updateScene({ elements: els });
+                                            }
+                                        }}
+                                        disabled={teacherPageIdx === 0}
+                                        className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 transition-all"
+                                    >
+                                        ◀
+                                    </button>
+                                    <span className="px-1.5 font-mono text-[11px] text-emerald-300">
+                                        Page {teacherPageIdx + 1} / {teacherPages.length}
+                                    </span>
+                                    <button
+                                        onClick={() => {
+                                            if (teacherPageIdx < teacherPages.length - 1) {
+                                                const next = teacherPageIdx + 1;
+                                                setTeacherPageIdx(next);
+                                                teacherPageIdxRef.current = next;
+                                                const els = teacherPages[next]?.elements || [];
+                                                setTeacherBoardSnapshot(els);
+                                                teacherViewAPIRef.current?.updateScene({ elements: els });
+                                            }
+                                        }}
+                                        disabled={teacherPageIdx >= teacherPages.length - 1}
+                                        className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 transition-all"
+                                    >
+                                        ▶
+                                    </button>
+                                    <div className="hidden sm:flex items-center gap-1 pl-1 border-l border-slate-700">
+                                        {teacherPages.map((tp, idx) => (
+                                            <button
+                                                key={tp.id || idx}
+                                                onClick={() => {
+                                                    setTeacherPageIdx(idx);
+                                                    teacherPageIdxRef.current = idx;
+                                                    const els = tp.elements || [];
+                                                    setTeacherBoardSnapshot(els);
+                                                    teacherViewAPIRef.current?.updateScene({ elements: els });
+                                                }}
+                                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all ${
+                                                    idx === teacherPageIdx
+                                                        ? 'bg-emerald-500 text-slate-950'
+                                                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                                                }`}
+                                            >
+                                                P{idx + 1}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </div>
                 )}
