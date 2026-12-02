@@ -422,6 +422,26 @@ const ExcalidrawWhiteboard = ({
     const thumbDebounceRef = useRef(null);
     const pendingElementsRef = useRef(null);
 
+    // Coaching bidirectional sync protection (prevents stale student thumbnails from wiping tutor's coaching strokes)
+    const isApplyingRemoteUpdateRef = useRef(false);
+    const coachingPushTimerRef = useRef(null);
+    const tutorCoachingLastDrawnRef = useRef(0);
+
+    const mergeBoardElements = (localEls = [], remoteEls = []) => {
+        const map = new Map();
+        for (const el of localEls) {
+            if (el && el.id) map.set(el.id, el);
+        }
+        for (const el of remoteEls) {
+            if (!el || !el.id) continue;
+            const existing = map.get(el.id);
+            if (!existing || (el.version || 0) > (existing.version || 0)) {
+                map.set(el.id, el);
+            }
+        }
+        return Array.from(map.values());
+    };
+
     // Trailing-edge sync & version tracking to guarantee the last stroke is always sent and avoid duplicate renders
     const syncTrailingTimerRef  = useRef(null);
     const latestElementsRef     = useRef(null);
@@ -722,10 +742,18 @@ const ExcalidrawWhiteboard = ({
                         scheduleThumbnailExport();
                     }
                 } else if (action === 'push_board' && roleRef.current === 'STUDENT' && api) {
-                    if (payload.files && Object.keys(payload.files).length > 0) {
-                        try { api.addFiles(Object.values(payload.files)); } catch (_e) {}
+                    const myClientId = clientIdRef.current || userNameRef.current;
+                    if (!payload.targetId || payload.targetId === myClientId || payload.targetId === userNameRef.current) {
+                        if (payload.files && Object.keys(payload.files).length > 0) {
+                            try { api.addFiles(Object.values(payload.files)); } catch (_e) {}
+                        }
+                        isApplyingRemoteUpdateRef.current = true;
+                        try {
+                            api.updateScene({ elements: payload.snapshot || [] });
+                        } finally {
+                            setTimeout(() => { isApplyingRemoteUpdateRef.current = false; }, 60);
+                        }
                     }
-                    api.updateScene({ elements: payload.snapshot });
                 } else if (action === 'clear_boards' && roleRef.current === 'STUDENT' && api) {
                     api.updateScene({ elements: [] });
                 } else if (action === 'lock_room') {
@@ -784,8 +812,16 @@ const ExcalidrawWhiteboard = ({
                         if (payload.files && Object.keys(payload.files).length > 0) {
                             try { api.addFiles(Object.values(payload.files)); } catch (_e) {}
                         }
-                        if (payload.snapshot) {
-                            api.updateScene({ elements: payload.snapshot });
+                        // Do not overwrite tutor's active coaching strokes with a stale student thumbnail
+                        if (payload.snapshot && Date.now() - tutorCoachingLastDrawnRef.current >= 2500) {
+                            const localEls = api.getSceneElements ? api.getSceneElements() : [];
+                            const merged = mergeBoardElements(localEls, payload.snapshot);
+                            isApplyingRemoteUpdateRef.current = true;
+                            try {
+                                api.updateScene({ elements: merged });
+                            } finally {
+                                setTimeout(() => { isApplyingRemoteUpdateRef.current = false; }, 60);
+                            }
                         }
                     }
                 }
@@ -826,6 +862,7 @@ const ExcalidrawWhiteboard = ({
     }, [lastMessage, toast]);
 
     const handleBoardChange = useCallback((elements) => {
+        if (isApplyingRemoteUpdateRef.current) return;
         const api = excalidrawAPIRef.current;
         if (!api || readyStateRef.current !== ReadyState.OPEN) return;
 
@@ -856,6 +893,27 @@ const ExcalidrawWhiteboard = ({
                     }, delay);
                 }
             }
+        } else if ((roleRef.current === 'TUTOR' || roleRef.current === 'ADMIN') && activeTabRef.current === 'student_view' && activeStudentIdRef.current) {
+            // Tutor is coaching a student's board: preserve tutor's strokes and push them to that student
+            tutorCoachingLastDrawnRef.current = now;
+            const targetId = activeStudentIdRef.current;
+            if (coachingPushTimerRef.current) clearTimeout(coachingPushTimerRef.current);
+            coachingPushTimerRef.current = setTimeout(() => {
+                if (activeTabRef.current !== 'student_view' || activeStudentIdRef.current !== targetId) return;
+                const currentEls = latestElementsRef.current || [];
+                const files = api.getFiles ? api.getFiles() : {};
+                setStudentThumbnails(prev => prev[targetId] ? {
+                    ...prev,
+                    [targetId]: { ...prev[targetId], snapshot: currentEls, files, updatedAt: Date.now() }
+                } : prev);
+                sendMessageRef.current?.(JSON.stringify({
+                    type: 'command',
+                    action: 'push_board',
+                    targetId,
+                    snapshot: currentEls,
+                    files
+                }));
+            }, 300);
         } else if (roleRef.current === 'STUDENT') {
             // Store elements and kick off the debounced thumbnail export
             pendingElementsRef.current = elements;
@@ -1434,13 +1492,17 @@ const ExcalidrawWhiteboard = ({
                                 </button>
 
                                 {showPenSizeMenu && (
-                                    <div className="absolute left-12 top-0 bg-slate-900/95 backdrop-blur-xl border border-slate-700 rounded-2xl p-2.5 shadow-2xl z-50 flex flex-col gap-1.5 w-36 animate-in slide-in-from-left-2">
+                                    <div className="absolute left-12 top-0 bg-slate-900/95 backdrop-blur-xl border border-slate-700 rounded-2xl p-2.5 shadow-2xl z-50 flex flex-col gap-1 w-44 max-h-72 overflow-y-auto animate-in slide-in-from-left-2">
                                         <div className="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-0.5">
                                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pen Size</span>
                                             <button onClick={() => setShowPenSizeMenu(false)} className="text-slate-400 hover:text-white text-xs">✕</button>
                                         </div>
                                         {[
+                                            { size: 0.25, label: '· Micro Tiny (0.25px)' },
+                                            { size: 0.5, label: '· Extra Tiny (0.5px)' },
+                                            { size: 0.75, label: '· Tiny (0.75px)' },
                                             { size: 1, label: '· Fine (1px)' },
+                                            { size: 1.5, label: '– Slim (1.5px)' },
                                             { size: 2, label: '– Normal (2px)' },
                                             { size: 4, label: '━ Broad (4px)' },
                                             { size: 8, label: '▬ Heavy (8px)' },
