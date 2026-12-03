@@ -63,26 +63,31 @@ const RemoteVideoTile = React.memo(({ id: _id, data, mode = 'stage', isStage = f
             return;
         }
 
-        if (videoEl.srcObject !== stream) {
-            videoEl.srcObject = stream;
-        }
+        const syncTracks = () => {
+            if (videoEl.srcObject !== stream) {
+                videoEl.srcObject = stream;
+            }
+            const vTracks = stream.getVideoTracks();
+            const hasLive = vTracks.some(t => t.readyState === 'live' && t.enabled);
+            setHasActiveVideo(hasLive);
 
-        const vTracks = stream.getVideoTracks();
-        const hasLive = vTracks.some(t => t.readyState === 'live' && t.enabled);
-        setHasActiveVideo(hasLive);
-
-        if (hasLive && videoEl.paused) {
-            videoEl.play().catch(() => {});
-        }
-
-        const handleEnded = () => {
-            const live = stream.getVideoTracks().some(t => t.readyState === 'live' && t.enabled);
-            setHasActiveVideo(live);
+            if (hasLive && videoEl.paused) {
+                videoEl.play().catch(() => {});
+            }
         };
 
+        syncTracks();
+
+        const handleTrackChange = () => syncTracks();
+
+        const vTracks = stream.getVideoTracks();
         vTracks.forEach(t => {
-            t.addEventListener('ended', handleEnded);
+            t.addEventListener('ended', handleTrackChange);
+            t.addEventListener('unmute', handleTrackChange);
+            t.addEventListener('mute', handleTrackChange);
         });
+        stream.addEventListener('addtrack', handleTrackChange);
+        stream.addEventListener('removetrack', handleTrackChange);
 
         const handleVisibility = () => {
             if (!document.hidden && videoEl && videoEl.paused) {
@@ -93,8 +98,12 @@ const RemoteVideoTile = React.memo(({ id: _id, data, mode = 'stage', isStage = f
 
         return () => {
             vTracks.forEach(t => {
-                t.removeEventListener('ended', handleEnded);
+                t.removeEventListener('ended', handleTrackChange);
+                t.removeEventListener('unmute', handleTrackChange);
+                t.removeEventListener('mute', handleTrackChange);
             });
+            stream.removeEventListener('addtrack', handleTrackChange);
+            stream.removeEventListener('removetrack', handleTrackChange);
             document.removeEventListener('visibilitychange', handleVisibility);
         };
     }, [data?.stream]);
@@ -660,9 +669,13 @@ const WebRTCVideoChat = ({
     const localVideoRef = useRef(null);
     const localStreamRef = useRef(null);
     const screenStreamRef = useRef(null);
+    const isScreenSharingRef = useRef(false);
+    useEffect(() => { isScreenSharingRef.current = isScreenSharing; }, [isScreenSharing]);
     const retryMediaRef = useRef(null); // callback set by initMedia effect for "Retry Camera" button
     const peerConnections = useRef({});
     const iceCandidateQueue = useRef({});
+    const iceRestartTimers = useRef({});
+    const iceRestartAttempts = useRef({});
     const chatEndRef = useRef(null);
     const chatPanelRef = useRef(null);
     // Ref to hold sendMessage so it can be called from stable callbacks without stale closures
@@ -794,13 +807,13 @@ const WebRTCVideoChat = ({
                 console.warn("⚠️ Ideal media request unavailable (" + idealErr.name + ")");
 
                 // For AbortError / NotReadableError the camera may be momentarily busy.
-                // Wait 1500ms and retry once before falling back to simpler constraints.
+                // Wait 500ms and retry once before falling back to simpler constraints.
                 if ((idealErr.name === 'AbortError' || idealErr.name === 'NotReadableError') && !isRetry) {
-                    console.log("🔄 Camera busy — waiting 1500ms then retrying...");
+                    console.log("🔄 Camera busy — waiting 500ms then retrying...");
                     if (isMounted) {
                         setMediaNotice("📷 Camera busy — retrying in a moment…");
                     }
-                    await sleep(1500);
+                    await sleep(500);
                     if (!isMounted) return;
                     if (isMounted) setMediaNotice(null);
                     return initMedia(true); // retry once
@@ -862,10 +875,49 @@ const WebRTCVideoChat = ({
             if (isMounted && stream) {
                 localStreamRef.current = stream;
                 setLocalStream(stream);
+
+                // Attach newly acquired tracks to any PeerConnections created while camera was initializing
+                const audioTrack = stream.getAudioTracks()[0] || null;
+                const videoTrack = stream.getVideoTracks()[0] || null;
+                Object.entries(peerConnections.current).forEach(([_pId, pc]) => {
+                    if (pc.signalingState === 'closed') return;
+                    const senders = pc.getSenders();
+                    if (audioTrack) {
+                        const aSender = senders.find(s => s.track?.kind === 'audio') ||
+                            pc.getTransceivers().find(t => t.receiver?.track?.kind === 'audio')?.sender;
+                        if (aSender) {
+                            aSender.replaceTrack(audioTrack).catch(() => {});
+                            applyVideoSenderParams(aSender, false);
+                        } else {
+                            const s = pc.addTrack(audioTrack, stream);
+                            if (s) applyVideoSenderParams(s, false);
+                        }
+                    }
+                    if (videoTrack) {
+                        const vSender = senders.find(s => s.track?.kind === 'video') ||
+                            pc.getTransceivers().find(t => t.receiver?.track?.kind === 'video')?.sender;
+                        if (vSender) {
+                            vSender.replaceTrack(videoTrack).catch(() => {});
+                            applyVideoSenderParams(vSender, isScreenSharingRef.current);
+                        } else {
+                            const s = pc.addTrack(videoTrack, stream);
+                            if (s) applyVideoSenderParams(s, isScreenSharingRef.current);
+                        }
+                    }
+                });
             }
         };
 
         initMedia();
+
+        const handleBeforeUnload = () => {
+            sendMessageRef.current?.(JSON.stringify({
+                type: 'peer_leave',
+                peerId: myIdRef.current,
+                name: myNameRef.current
+            }));
+        };
+        window.addEventListener('beforeunload', handleBeforeUnload);
 
         // Expose retry so the UI "Retry Camera" button can call it
         retryMediaRef.current = () => {
@@ -877,11 +929,14 @@ const WebRTCVideoChat = ({
             setMediaNotice(null);
             setIsVideoOff(false);
             setIsMuted(false);
-            setTimeout(() => initMedia(), 300);
+            setTimeout(() => initMedia(), 200);
         };
 
         return () => {
             isMounted = false;
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+            Object.values(iceRestartTimers.current).forEach(t => clearTimeout(t));
+            iceRestartTimers.current = {};
             if (localStreamRef.current) {
                 localStreamRef.current.getTracks().forEach(track => track.stop());
                 localStreamRef.current = null;
@@ -1029,36 +1084,52 @@ const WebRTCVideoChat = ({
         };
     }, [isMuted]);
 
-    // Heartbeat & Peer discovery: announce presence when stream is ready, and retry until remote peer is found
+    // Heartbeat & Peer discovery: start immediately when WebSocket opens (don't wait for slow camera init).
+    // Uses fast exponential backoff (1s -> 2s -> 4s -> 8s) so two parties connect in ~1s instead of 10s+.
     useEffect(() => {
-        if (readyState !== ReadyState.OPEN || !localStream) return;
+        if (readyState !== ReadyState.OPEN) return;
 
-        // Send initial join — use ref so interval closure is always stable
-        const joinMsg = () => JSON.stringify({ type: 'peer_join', peerId: myIdRef.current, name: myNameRef.current });
-        sendMessageRef.current?.(joinMsg());
+        let cancelled = false;
+        let retryTimeout = null;
+        let delayMs = 1000;
 
-        // Flush any signals that arrived before localStream was ready
+        const sendJoin = () => {
+            sendMessageRef.current?.(JSON.stringify({
+                type: 'peer_join',
+                peerId: myIdRef.current,
+                name: myNameRef.current
+            }));
+        };
+
+        sendJoin();
+
         if (pendingSignals.current.length > 0) {
-            console.log(`🔁 Replaying ${pendingSignals.current.length} queued signal(s)`);
-            // We trigger a synthetic lastMessage re-process by dispatching queued signals
-            // The cleanest approach: process them via the same handler path
             const queued = [...pendingSignals.current];
             pendingSignals.current = [];
             queued.forEach(signal => processSignal(signal));
         }
 
-        // Repeat presence every 10 seconds if no peers connected yet so late arrivals connect automatically
-        const interval = setInterval(() => {
-            if (Object.keys(peerConnections.current).length === 0) {
-                sendMessageRef.current?.(joinMsg());
-            }
-        }, 10000);
+        const scheduleNext = () => {
+            if (cancelled) return;
+            retryTimeout = setTimeout(() => {
+                if (cancelled) return;
+                if (Object.keys(peerConnections.current).length === 0) {
+                    sendJoin();
+                    delayMs = Math.min(delayMs * 2, 8000);
+                    scheduleNext();
+                }
+            }, delayMs);
+        };
+        scheduleNext();
 
-        return () => clearInterval(interval);
+        return () => {
+            cancelled = true;
+            if (retryTimeout) clearTimeout(retryTimeout);
+        };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [readyState, localStream]);
+    }, [readyState]);
 
-    // ── Core signaling logic (extracted so it can be called from the pending-queue replayer)
+    // ── Core signaling logic
     const processSignal = useCallback(async (data) => {
         const { type, peerId, name, sdp, candidate, message } = data;
 
@@ -1066,17 +1137,36 @@ const WebRTCVideoChat = ({
         if (String(peerId) === String(myIdRef.current)) return;
         if (type === 'pong' || type === 'ping') return;
 
-        // If local media is not yet ready, queue the signal and replay later
-        if (!localStreamRef.current) {
-            if (type === 'peer_join' || type === 'offer') {
-                console.warn(`⏳ Queuing ${type} from ${name || peerId} — localStream not ready yet`);
-                pendingSignals.current.push(data);
-            }
-            return;
-        }
-
         const _myId = myIdRef.current;
         const _myName = myNameRef.current;
+
+        const cleanupPeer = (id) => {
+            if (iceRestartTimers.current[id]) {
+                clearTimeout(iceRestartTimers.current[id]);
+                delete iceRestartTimers.current[id];
+            }
+            delete iceRestartAttempts.current[id];
+            setRemoteStreams(prev => {
+                if (!prev[id]) return prev;
+                const s = { ...prev };
+                delete s[id];
+                return s;
+            });
+            setRemoteScreenSharer(prev => (prev?.peerId === id ? null : prev));
+            const existingPc = peerConnections.current[id];
+            if (existingPc) {
+                try { existingPc.close(); } catch (_e) { /* ignore close error */ }
+                delete peerConnections.current[id];
+            }
+            delete iceCandidateQueue.current[id];
+            delete remoteVideoRefs.current[id];
+        };
+
+        if (type === 'peer_leave') {
+            console.log(`👋 Peer left: ${name || peerId}`);
+            cleanupPeer(peerId);
+            return;
+        }
 
         console.log(`📡 Received Signal: ${type} from ${name || peerId}`);
 
@@ -1109,54 +1199,105 @@ const WebRTCVideoChat = ({
             }
         };
 
+        const attemptIceRestart = async (id, pc, peerName) => {
+            if (!pc || pc.signalingState === 'closed') return;
+            const attempts = iceRestartAttempts.current[id] || 0;
+            if (attempts >= 3) {
+                console.warn(`❌ ICE restart exhausted (${attempts}) for ${peerName}; resetting peer & re-announcing`);
+                cleanupPeer(id);
+                sendMessageRef.current?.(JSON.stringify({
+                    type: 'peer_join',
+                    peerId: _myId,
+                    name: _myName
+                }));
+                return;
+            }
+            iceRestartAttempts.current[id] = attempts + 1;
+            console.log(`🔄 Attempting ICE restart #${attempts + 1} for ${peerName}`);
+            try {
+                if (typeof pc.restartIce === 'function') pc.restartIce();
+                if (pc.signalingState === 'stable') {
+                    const offer = await pc.createOffer({ iceRestart: true });
+                    const modOffer = new RTCSessionDescription({
+                        type: offer.type,
+                        sdp: optimizeSdp(offer.sdp)
+                    });
+                    await pc.setLocalDescription(modOffer);
+                    sendMessageRef.current?.(JSON.stringify({
+                        type: 'offer',
+                        peerId: _myId,
+                        targetId: id,
+                        name: _myName,
+                        sdp: pc.localDescription
+                    }));
+                }
+            } catch (err) {
+                console.warn(`⚠️ ICE restart failed for ${peerName}:`, err);
+            }
+        };
+
         const getPeerConnection = async (id, peerName) => {
-            if (peerConnections.current[id]) return peerConnections.current[id];
-            
+            if (peerConnections.current[id] && peerConnections.current[id].signalingState !== 'closed') {
+                return peerConnections.current[id];
+            }
+
             console.log(`🧊 Creating PeerConnection for ${peerName} (${id})`);
+            const iceServers = [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' },
+                { urls: 'stun:stun2.l.google.com:19302' },
+                { urls: 'stun:stun.cloudflare.com:3478' },
+                {
+                    urls: 'turn:standard.relay.metered.ca:80',
+                    username: 'e499486991e2a2fd7a7b6bbb',
+                    credential: 'kFz8RQ4o+zMOUf2X'
+                },
+                {
+                    urls: 'turn:standard.relay.metered.ca:443?transport=tcp',
+                    username: 'e499486991e2a2fd7a7b6bbb',
+                    credential: 'kFz8RQ4o+zMOUf2X'
+                },
+                {
+                    urls: 'turns:standard.relay.metered.ca:443?transport=tcp',
+                    username: 'e499486991e2a2fd7a7b6bbb',
+                    credential: 'kFz8RQ4o+zMOUf2X'
+                },
+                {
+                    urls: 'turn:a.relay.metered.ca:80',
+                    username: 'e499486991e2a2fd7a7b6bbb',
+                    credential: 'kFz8RQ4o+zMOUf2X'
+                },
+                {
+                    urls: 'turn:a.relay.metered.ca:443',
+                    username: 'e499486991e2a2fd7a7b6bbb',
+                    credential: 'kFz8RQ4o+zMOUf2X'
+                },
+                {
+                    urls: 'turn:a.relay.metered.ca:443?transport=tcp',
+                    username: 'e499486991e2a2fd7a7b6bbb',
+                    credential: 'kFz8RQ4o+zMOUf2X'
+                },
+                {
+                    urls: 'turns:a.relay.metered.ca:443?transport=tcp',
+                    username: 'e499486991e2a2fd7a7b6bbb',
+                    credential: 'kFz8RQ4o+zMOUf2X'
+                }
+            ];
+            if (import.meta.env.VITE_TURN_URL) {
+                iceServers.unshift({
+                    urls: import.meta.env.VITE_TURN_URL,
+                    username: import.meta.env.VITE_TURN_USERNAME || '',
+                    credential: import.meta.env.VITE_TURN_CREDENTIAL || ''
+                });
+            }
+
             const pc = new RTCPeerConnection({
-                iceServers: [
-                    // Google STUN — fast and reliable
-                    { urls: 'stun:stun.l.google.com:19302' },
-                    { urls: 'stun:stun1.l.google.com:19302' },
-                    { urls: 'stun:stun2.l.google.com:19302' },
-                    { urls: 'stun:stun.services.mozilla.com' },
-                    // Multiple free TURN servers for better NAT traversal reliability
-                    {
-                        urls: 'turn:openrelay.metered.ca:80',
-                        username: 'openrelay',
-                        credential: 'openrelay'
-                    },
-                    {
-                        urls: 'turn:openrelay.metered.ca:443',
-                        username: 'openrelay',
-                        credential: 'openrelay'
-                    },
-                    {
-                        urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-                        username: 'openrelay',
-                        credential: 'openrelay'
-                    },
-                    // Fallback: Metered free TURN (more reliable than openrelay)
-                    {
-                        urls: 'turn:a.relay.metered.ca:80',
-                        username: 'e499486991e2a2fd7a7b6bbb',
-                        credential: 'kFz8RQ4o+zMOUf2X'
-                    },
-                    {
-                        urls: 'turn:a.relay.metered.ca:443',
-                        username: 'e499486991e2a2fd7a7b6bbb',
-                        credential: 'kFz8RQ4o+zMOUf2X'
-                    },
-                    {
-                        urls: 'turn:a.relay.metered.ca:443?transport=tcp',
-                        username: 'e499486991e2a2fd7a7b6bbb',
-                        credential: 'kFz8RQ4o+zMOUf2X'
-                    }
-                ],
+                iceServers,
                 bundlePolicy: 'max-bundle',
+                rtcpMuxPolicy: 'require',
                 iceCandidatePoolSize: 4
             });
-            
+
             const activeStream = localStreamRef.current;
             const hasAudio = activeStream && activeStream.getAudioTracks().length > 0;
             const hasVideo = activeStream && activeStream.getVideoTracks().length > 0;
@@ -1164,73 +1305,90 @@ const WebRTCVideoChat = ({
             if (activeStream && activeStream.getTracks().length > 0) {
                 activeStream.getTracks().forEach(track => {
                     const sender = pc.addTrack(track, activeStream);
-                    if (track.kind === 'video' && sender) {
-                        applyVideoSenderParams(sender, isScreenSharing);
-                    }
+                    if (sender) applyVideoSenderParams(sender, isScreenSharingRef.current);
                 });
             }
 
-            // If user has no camera or microphone, add recvonly transceivers
-            // so SDP offer/answer includes media lines to receive remote audio and video
+            // Pre-create sendrecv transceivers when localStream isn't ready yet so replaceTrack works with 0 renegotiation
             if (!hasAudio) {
-                try { pc.addTransceiver('audio', { direction: 'recvonly' }); } catch (_e) { /* no-op */ }
+                try { pc.addTransceiver('audio', { direction: activeStream ? 'recvonly' : 'sendrecv' }); } catch (_e) { /* no-op */ }
             }
             if (!hasVideo) {
-                try { pc.addTransceiver('video', { direction: 'recvonly' }); } catch (_e) { /* no-op */ }
+                try { pc.addTransceiver('video', { direction: activeStream ? 'recvonly' : 'sendrecv' }); } catch (_e) { /* no-op */ }
             }
-            
+
             pc.onicecandidate = (event) => {
                 if (event.candidate) {
                     sendMessageRef.current?.(JSON.stringify({ type: 'ice_candidate', peerId: _myId, targetId: id, candidate: event.candidate }));
                 }
             };
-            
+
             pc.ontrack = (event) => {
                 console.log(`🎬 Received Track from ${peerName}:`, event.track.kind, 'readyState:', event.track.readyState);
 
                 setRemoteStreams(prev => {
                     const prevEntry = prev[id];
-                    let stream = prevEntry?.stream;
+                    let baseStream = prevEntry?.stream;
 
-                    if (!stream) {
-                        stream = (event.streams && event.streams[0]) ? event.streams[0] : new MediaStream();
+                    if (!baseStream) {
+                        baseStream = (event.streams && event.streams[0]) ? event.streams[0] : new MediaStream();
                     }
 
-                    if (!stream.getTracks().some(t => t.id === event.track.id)) {
-                        stream.addTrack(event.track);
+                    if (!baseStream.getTracks().some(t => t.id === event.track.id)) {
+                        baseStream.addTrack(event.track);
                     }
+
+                    // Return a fresh MediaStream wrapper so RemoteVideoTile's useEffect always sees the newly added track
+                    const updatedStream = new MediaStream(baseStream.getTracks());
 
                     return {
                         ...prev,
                         [id]: {
-                            stream,
+                            stream: updatedStream,
                             name: peerName || prevEntry?.name || 'Participant'
                         }
                     };
                 });
             };
-            
+
             pc.onconnectionstatechange = () => {
                 console.log(`📡 Peer connection state for ${peerName}: ${pc.connectionState}`);
                 if (pc.connectionState === 'connected') {
                     console.log(`🎉 Peer connection ESTABLISHED with ${peerName}`);
-                } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
-                    setRemoteStreams(prev => { const s = { ...prev }; delete s[id]; return s; });
-                    pc.close();
-                    delete peerConnections.current[id];
-                    delete iceCandidateQueue.current[id];
-                    delete remoteVideoRefs.current[id];
+                    iceRestartAttempts.current[id] = 0;
+                    if (iceRestartTimers.current[id]) {
+                        clearTimeout(iceRestartTimers.current[id]);
+                        delete iceRestartTimers.current[id];
+                    }
+                } else if (pc.connectionState === 'failed') {
+                    attemptIceRestart(id, pc, peerName);
+                } else if (pc.connectionState === 'closed') {
+                    cleanupPeer(id);
                 }
             };
 
             pc.oniceconnectionstatechange = () => {
                 console.log(`🧊 ICE State for ${peerName}: ${pc.iceConnectionState}`);
-                if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') {
-                    setRemoteStreams(prev => { const s = { ...prev }; delete s[id]; return s; });
-                    pc.close();
-                    delete peerConnections.current[id];
-                    delete iceCandidateQueue.current[id];
-                    delete remoteVideoRefs.current[id];
+                if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+                    iceRestartAttempts.current[id] = 0;
+                    if (iceRestartTimers.current[id]) {
+                        clearTimeout(iceRestartTimers.current[id]);
+                        delete iceRestartTimers.current[id];
+                    }
+                } else if (pc.iceConnectionState === 'disconnected') {
+                    // Grace period for transient Wi-Fi/cellular switch before triggering ICE restart
+                    if (!iceRestartTimers.current[id]) {
+                        iceRestartTimers.current[id] = setTimeout(() => {
+                            delete iceRestartTimers.current[id];
+                            if (pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed') {
+                                attemptIceRestart(id, pc, peerName);
+                            }
+                        }, 4000);
+                    }
+                } else if (pc.iceConnectionState === 'failed') {
+                    attemptIceRestart(id, pc, peerName);
+                } else if (pc.iceConnectionState === 'closed') {
+                    cleanupPeer(id);
                 }
             };
 
@@ -1687,6 +1845,14 @@ const WebRTCVideoChat = ({
 
     // Call-ended screen — shown when user clicks "Leave"
     const handleLeaveCall = () => {
+        sendMessageRef.current?.(JSON.stringify({
+            type: 'peer_leave',
+            peerId: myIdRef.current,
+            name: myNameRef.current
+        }));
+        Object.values(iceRestartTimers.current).forEach(t => clearTimeout(t));
+        iceRestartTimers.current = {};
+        iceRestartAttempts.current = {};
         // Stop all local media tracks
         if (localStreamRef.current) {
             localStreamRef.current.getTracks().forEach(track => track.stop());
