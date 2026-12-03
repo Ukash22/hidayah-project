@@ -449,6 +449,13 @@ const ExcalidrawWhiteboard = ({
     const lastSentLengthRef     = useRef(0);
     const lastAppliedVersionRef = useRef(0);
     const lastAppliedLengthRef  = useRef(0);
+    const lastSentElementMapRef = useRef(new Map());
+    const sentTeacherFileIdsRef = useRef(new Set());
+    const sentStudentFileIdsRef = useRef(new Set());
+    const lastObservedSigRef    = useRef('');
+    const lastThumbSigRef       = useRef('');
+    const teacherPagesRef       = useRef(teacherPages);
+    useEffect(() => { teacherPagesRef.current = teacherPages; }, [teacherPages]);
 
     // Cleanup pending timers on unmount
     useEffect(() => {
@@ -486,6 +493,22 @@ const ExcalidrawWhiteboard = ({
         toast.success(`Exam assigned for ${duration} minutes!`);
     };
 
+    // Auto-fit Teacher's Live Board content inside student's phone/tablet viewport without needing manual drag
+    const fitTeacherBoardToViewport = useCallback((api, elements) => {
+        if (!api || !elements || elements.length === 0) return;
+        const visibleEls = elements.filter(el => el && !el.isDeleted);
+        if (visibleEls.length === 0) return;
+        requestAnimationFrame(() => {
+            try {
+                api.scrollToContent(visibleEls, {
+                    fitToViewport: true,
+                    viewportZoomFactor: 0.88,
+                    animate: false
+                });
+            } catch (_e) {}
+        });
+    }, []);
+
     // Sync teacher board view for students (including files and images)
     useEffect(() => {
         teacherViewAPIRef.current = teacherViewAPI;
@@ -496,9 +519,10 @@ const ExcalidrawWhiteboard = ({
             }
             if (teacherBoardSnapshot) {
                 teacherViewAPI.updateScene({ elements: teacherBoardSnapshot });
+                fitTeacherBoardToViewport(teacherViewAPI, teacherBoardSnapshot);
             }
         }
-    }, [teacherViewAPI, teacherBoardSnapshot]);
+    }, [teacherViewAPI, teacherBoardSnapshot, fitTeacherBoardToViewport]);
 
     // ── Optimised board sync ──────────────────────────────────────────────
     //
@@ -511,60 +535,120 @@ const ExcalidrawWhiteboard = ({
     //   4. exportToSvg (heavy!) is moved to a 1 500 ms debounced idle task
     //      so it never blocks a drawing stroke.
     //
-    const broadcastTeacherSnapshot = useCallback((elements, force = false) => {
+    const broadcastTeacherSnapshot = useCallback((elements, force = false, includeAllFiles = false) => {
         if (!elements || readyStateRef.current !== ReadyState.OPEN) return;
 
-        // Fast change detection using element versions & count to skip redundant broadcasts
+        const prevMap = lastSentElementMapRef.current;
+        const nextMap = new Map();
+        const changedElements = [];
         let totalVersion = 0;
+
         for (let i = 0; i < elements.length; i++) {
-            totalVersion += (elements[i].version || 0) + (elements[i].versionNonce || 0);
+            const el = elements[i];
+            if (!el || !el.id) continue;
+            const vKey = `${el.version || 0}:${el.versionNonce || 0}:${el.isDeleted ? 1 : 0}`;
+            totalVersion += (el.version || 0) + (el.versionNonce || 0);
+            nextMap.set(el.id, vKey);
+            if (prevMap.get(el.id) !== vKey) {
+                changedElements.push(el);
+            }
         }
 
-        if (!force && totalVersion === lastSentVersionRef.current && elements.length === lastSentLengthRef.current) {
+        const deletedIds = [];
+        if (prevMap.size > 0) {
+            for (const oldId of prevMap.keys()) {
+                if (!nextMap.has(oldId)) {
+                    deletedIds.push(oldId);
+                }
+            }
+        }
+
+        if (!force && changedElements.length === 0 && deletedIds.length === 0) {
             return;
         }
 
         lastSentVersionRef.current = totalVersion;
         lastSentLengthRef.current = elements.length;
+        lastSentElementMapRef.current = nextMap;
         lastSyncTime.current = Date.now();
 
         const api = excalidrawAPIRef.current;
-        const files = api?.getFiles ? api.getFiles() : {};
+        const allFiles = api?.getFiles ? api.getFiles() : {};
+        const filesToSend = {};
+        for (const [fid, fdata] of Object.entries(allFiles)) {
+            if (includeAllFiles || !sentTeacherFileIdsRef.current.has(fid)) {
+                filesToSend[fid] = fdata;
+                sentTeacherFileIdsRef.current.add(fid);
+            }
+        }
+
         const activeIdx = currentPageIdxRef.current;
         const updatedPages = pagesRef.current.map((p, i) =>
             i === activeIdx ? { ...p, elements } : p
         );
         pagesRef.current = updatedPages;
 
-        sendMessageRef.current?.(JSON.stringify({
-            type: 'draw',
-            is_teacher_snapshot: true,
-            snapshot: elements,
-            pages: updatedPages,
-            activePageIdx: activeIdx,
-            files: files
-        }));
+        if (force) {
+            sendMessageRef.current?.(JSON.stringify({
+                type: 'draw',
+                is_teacher_snapshot: true,
+                snapshot: elements,
+                pages: updatedPages,
+                activePageIdx: activeIdx,
+                files: filesToSend
+            }));
+        } else {
+            const deltaPayload = {
+                type: 'draw',
+                is_teacher_delta: true,
+                delta: changedElements,
+                deletedIds,
+                activePageIdx: activeIdx,
+                pageCount: updatedPages.length
+            };
+            if (Object.keys(filesToSend).length > 0) {
+                deltaPayload.files = filesToSend;
+            }
+            sendMessageRef.current?.(JSON.stringify(deltaPayload));
+        }
     }, []);
     broadcastTeacherSnapshotRef.current = broadcastTeacherSnapshot;
 
-    const scheduleThumbnailExport = useCallback(() => {
+    const scheduleThumbnailExport = useCallback((force = false) => {
         // Debounce: cancel any pending export and schedule a new one
         if (thumbDebounceRef.current) clearTimeout(thumbDebounceRef.current);
+        const delayMs = isSlowModeRef.current ? 5000 : 1200;
         thumbDebounceRef.current = setTimeout(async () => {
             const api = excalidrawAPIRef.current;
             if (!api || readyStateRef.current !== ReadyState.OPEN) return;
             const elements = pendingElementsRef.current || api.getSceneElements() || [];
+
+            let sigVer = 0;
+            for (let i = 0; i < elements.length; i++) {
+                sigVer += (elements[i].version || 0) + (elements[i].versionNonce || 0);
+            }
+            const thumbSig = `${elements.length}:${sigVer}`;
+            if (!force && thumbSig === lastThumbSigRef.current) return;
+            lastThumbSigRef.current = thumbSig;
+
             const myName = userNameRef.current || 'Student';
             const myClientId = clientIdRef.current || myName;
+            const allFiles = api.getFiles ? api.getFiles() : {};
+            const newFiles = {};
+            for (const [fid, fdata] of Object.entries(allFiles)) {
+                if (force || !sentStudentFileIdsRef.current.has(fid)) {
+                    newFiles[fid] = fdata;
+                    sentStudentFileIdsRef.current.add(fid);
+                }
+            }
 
             try {
                 let svgHtml = '';
-                const files = api.getFiles ? api.getFiles() : {};
                 if (elements.length > 0) {
                     const svgElement = await exportToSvg({
                         elements,
                         appState: api.getAppState(),
-                        files: files
+                        files: allFiles
                     });
                     svgHtml = svgElement.outerHTML;
                 }
@@ -576,14 +660,13 @@ const ExcalidrawWhiteboard = ({
                         name: myName,
                         svg: svgHtml,
                         snapshot: elements,
-                        files: files,
+                        files: newFiles,
                         isEmpty: elements.length === 0,
                         updatedAt: Date.now()
                     }));
                 }
             } catch (_e) {
                 if (sendMessageRef.current) {
-                    const files = api?.getFiles ? api.getFiles() : {};
                     sendMessageRef.current(JSON.stringify({
                         type: 'draw',
                         is_thumbnail: true,
@@ -591,13 +674,13 @@ const ExcalidrawWhiteboard = ({
                         name: myName,
                         svg: '',
                         snapshot: elements,
-                        files: files,
+                        files: newFiles,
                         isEmpty: elements.length === 0,
                         updatedAt: Date.now()
                     }));
                 }
             }
-        }, 800); // 800ms debounce
+        }, delayMs);
     }, []);
 
     // WebSocket URL Calculation — includes JWT for server-side auth
@@ -732,14 +815,14 @@ const ExcalidrawWhiteboard = ({
                         const api = excalidrawAPIRef.current;
                         const elems = latestElementsRef.current || (api ? api.getSceneElements() : null);
                         if (elems && elems.length > 0) {
-                            broadcastTeacherSnapshot(elems, true);
+                            broadcastTeacherSnapshot(elems, true, true);
                         }
                     } else if (isTutor && myRole === 'STUDENT') {
-                        scheduleThumbnailExport();
+                        scheduleThumbnailExport(true);
                     }
                 } else if (action === 'request_student_boards') {
                     if (roleRef.current === 'STUDENT') {
-                        scheduleThumbnailExport();
+                        scheduleThumbnailExport(true);
                     }
                 } else if (action === 'push_board' && roleRef.current === 'STUDENT' && api) {
                     const myClientId = clientIdRef.current || userNameRef.current;
@@ -802,7 +885,7 @@ const ExcalidrawWhiteboard = ({
                             name: payload.name || prev[studentId]?.name || 'Student',
                             updatedAt: Date.now(),
                             snapshot: payload.snapshot || [],
-                            files: payload.files || prev[studentId]?.files || {},
+                            files: { ...(prev[studentId]?.files || {}), ...(payload.files || {}) },
                             isEmpty: payload.isEmpty || (!payload.snapshot || payload.snapshot.length === 0),
                             connected: true
                         }
@@ -826,6 +909,43 @@ const ExcalidrawWhiteboard = ({
                     }
                 }
                 
+                if (payload.is_teacher_delta && roleRef.current === 'STUDENT') {
+                    if (payload.files && Object.keys(payload.files).length > 0) {
+                        accumulatedTeacherFilesRef.current = {
+                            ...accumulatedTeacherFilesRef.current,
+                            ...payload.files
+                        };
+                        if (teacherViewAPIRef.current) {
+                            try { teacherViewAPIRef.current.addFiles(Object.values(payload.files)); } catch (_e) { /* no-op */ }
+                        }
+                    }
+                    const nextIdx = typeof payload.activePageIdx === 'number' ? payload.activePageIdx : teacherPageIdxRef.current;
+                    const currentPages = teacherPagesRef.current || [{ id: 'page-1', name: 'Page 1', elements: [] }];
+                    const existingPage = currentPages[nextIdx] || { id: `page-${nextIdx + 1}`, name: `Page ${nextIdx + 1}`, elements: [] };
+                    const deletedSet = new Set(payload.deletedIds || []);
+                    const baseEls = (existingPage.elements || []).filter(el => el && !deletedSet.has(el.id));
+                    const mergedEls = mergeBoardElements(baseEls, payload.delta || []);
+
+                    const updatedPages = [...currentPages];
+                    while (updatedPages.length <= nextIdx) {
+                        const i = updatedPages.length;
+                        updatedPages.push({ id: `page-${i + 1}`, name: `Page ${i + 1}`, elements: [] });
+                    }
+                    updatedPages[nextIdx] = { ...updatedPages[nextIdx], elements: mergedEls };
+                    teacherPagesRef.current = updatedPages;
+                    setTeacherPages(updatedPages);
+
+                    if (teacherPageIdxRef.current !== nextIdx) {
+                        teacherPageIdxRef.current = nextIdx;
+                        setTeacherPageIdx(nextIdx);
+                    }
+                    setTeacherBoardSnapshot(mergedEls);
+                    if (teacherViewAPIRef.current) {
+                        try { teacherViewAPIRef.current.updateScene({ elements: mergedEls }); } catch (_e) { /* no-op */ }
+                    }
+                    setHasUnseenTeacherUpdates(true);
+                }
+
                 if (payload.is_teacher_snapshot && roleRef.current === 'STUDENT') {
                     if (payload.files && Object.keys(payload.files).length > 0) {
                         accumulatedTeacherFilesRef.current = {
@@ -833,7 +953,7 @@ const ExcalidrawWhiteboard = ({
                             ...payload.files
                         };
                         if (teacherViewAPIRef.current) {
-                            try { teacherViewAPIRef.current.addFiles(Object.values(payload.files)); } catch (_e) {}
+                            try { teacherViewAPIRef.current.addFiles(Object.values(payload.files)); } catch (_e) { /* no-op */ }
                         }
                     }
                     if (Array.isArray(payload.pages) && payload.pages.length > 0) {
@@ -866,11 +986,22 @@ const ExcalidrawWhiteboard = ({
         const api = excalidrawAPIRef.current;
         if (!api || readyStateRef.current !== ReadyState.OPEN) return;
 
+        // Fast-path exit: Excalidraw fires onChange on pointer move, hover, pan, and zoom.
+        // Skip all work if no element actually changed.
+        let sumVer = 0;
+        for (let i = 0; i < elements.length; i++) {
+            const el = elements[i];
+            sumVer += (el.version || 0) + (el.versionNonce || 0);
+        }
+        const sig = `${elements.length}:${sumVer}`;
+        if (sig === lastObservedSigRef.current) return;
+        lastObservedSigRef.current = sig;
+
         latestElementsRef.current = elements;
         const now = Date.now();
-        // 400 ms throttle provides smooth live updates without multiplying WebSocket & render load
+        // 90 ms delta throttle gives near-instant live writing without network/render lag
         // 5 000 ms in student slow-mode
-        const throttleMs = (roleRef.current === 'STUDENT' && isSlowModeRef.current) ? 5000 : 400;
+        const throttleMs = (roleRef.current === 'STUDENT' && isSlowModeRef.current) ? 5000 : 90;
         const elapsed = now - lastSyncTime.current;
 
         if ((roleRef.current === 'TUTOR' || roleRef.current === 'ADMIN') && activeTabRef.current === 'my_board') {
@@ -1648,7 +1779,10 @@ const ExcalidrawWhiteboard = ({
                                         try { api.addFiles(files); } catch (_e) {}
                                     }
                                     if (teacherBoardSnapshot) {
-                                        try { api.updateScene({ elements: teacherBoardSnapshot }); } catch (_e) {}
+                                        try {
+                                            api.updateScene({ elements: teacherBoardSnapshot });
+                                            fitTeacherBoardToViewport(api, teacherBoardSnapshot);
+                                        } catch (_e) {}
                                     }
                                 }
                             }}
@@ -1681,6 +1815,17 @@ const ExcalidrawWhiteboard = ({
                             <div className="bg-emerald-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-lg flex items-center gap-2">
                                 <span>👨‍🏫 Teacher's Live Board (Read-Only)</span>
                             </div>
+
+                            <button
+                                onClick={() => {
+                                    const els = teacherViewAPIRef.current?.getSceneElements?.() || teacherBoardSnapshot || [];
+                                    fitTeacherBoardToViewport(teacherViewAPIRef.current, els);
+                                }}
+                                className="bg-slate-900/95 hover:bg-slate-800 text-emerald-300 px-3 py-2 rounded-xl text-xs font-bold shadow-lg border border-slate-700 flex items-center gap-1 transition-all"
+                                title="Fit all teacher writing to screen"
+                            >
+                                <span>🎯 Fit</span>
+                            </button>
 
                             {teacherPages.length > 1 && (
                                 <div className="bg-slate-900/95 backdrop-blur-md text-white px-2.5 py-1.5 rounded-xl border border-slate-700 shadow-lg flex items-center gap-1.5 text-xs font-bold">
