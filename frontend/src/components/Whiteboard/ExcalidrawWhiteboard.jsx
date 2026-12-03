@@ -376,13 +376,18 @@ const ExcalidrawWhiteboard = ({
     const [showQuranMushaf, setShowQuranMushaf] = useState(false);
     const [syncedQuranState, setSyncedQuranState] = useState(null);
     const [showCalculator, setShowCalculator] = useState(false);
-    // Pen size: 1=fine, 2=normal, 4=broad, 8=calligraphy
+    // Pen size & color
     const [penSize, setPenSize] = useState(2);
+    const [penColor, setPenColor] = useState('#1e293b');
     // Student exam question display
     const [examQuestion, setExamQuestion] = useState(null);
     // Vertical Left-Hand Toolbar states
     const [showPagesMenu, setShowPagesMenu] = useState(false);
     const [showPenSizeMenu, setShowPenSizeMenu] = useState(false);
+    const [showColorMenu, setShowColorMenu] = useState(false);
+    const [showTextMenu, setShowTextMenu] = useState(false);
+    const [boardTextValue, setBoardTextValue] = useState('');
+    const [boardTextSize, setBoardTextSize] = useState(28);
     const [isLeftToolbarOpen, setIsLeftToolbarOpen] = useState(true);
     const [activeTool, setActiveTool] = useState('freedraw');
 
@@ -399,6 +404,65 @@ const ExcalidrawWhiteboard = ({
             setActiveTool('freedraw');
         }
     }, [excalidrawAPI]);
+
+    const handleAddTextToBoard = useCallback(() => {
+        const text = boardTextValue.trim();
+        if (!text || !excalidrawAPI) return;
+        const appState = excalidrawAPI.getAppState?.() || {};
+        const zoom = appState.zoom?.value || 1;
+        const width = appState.width || 800;
+        const height = appState.height || 500;
+        const centerX = -(appState.scrollX || 0) + width / (2 * zoom) - 120;
+        const centerY = -(appState.scrollY || 0) + height / (2 * zoom) - 24;
+        const lines = text.split('\n');
+        const estWidth = Math.max(140, ...lines.map(l => l.length * boardTextSize * 0.6));
+        const estHeight = Math.max(boardTextSize * 1.4, lines.length * boardTextSize * 1.35);
+
+        const newTextElement = {
+            id: `text-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            type: 'text',
+            x: centerX,
+            y: centerY,
+            width: estWidth,
+            height: estHeight,
+            angle: 0,
+            strokeColor: penColor,
+            backgroundColor: 'transparent',
+            fillStyle: 'hachure',
+            strokeWidth: 1,
+            strokeStyle: 'solid',
+            roughness: 0,
+            opacity: 100,
+            groupIds: [],
+            frameId: null,
+            roundness: null,
+            seed: Math.floor(Math.random() * 100000),
+            version: 1,
+            versionNonce: Math.floor(Math.random() * 100000),
+            isDeleted: false,
+            boundElements: null,
+            updated: Date.now(),
+            link: null,
+            locked: false,
+            text,
+            fontSize: boardTextSize,
+            fontFamily: 1,
+            textAlign: /[\u0600-\u06FF]/.test(text) ? 'right' : 'left',
+            verticalAlign: 'top',
+            baseline: Math.round(boardTextSize * 0.85),
+            containerId: null,
+            originalText: text,
+            lineHeight: 1.25
+        };
+
+        const currentEls = excalidrawAPI.getSceneElements?.() || [];
+        excalidrawAPI.updateScene({
+            elements: [...currentEls, newTextElement]
+        });
+        setBoardTextValue('');
+        setShowTextMenu(false);
+        toast.success('Text added to whiteboard!');
+    }, [boardTextValue, boardTextSize, penColor, excalidrawAPI, toast]);
 
     // ── Stable refs for values used inside draw hot-path ─────────────────
     // Using refs avoids re-creating handleBoardChange on every render,
@@ -1107,13 +1171,16 @@ const ExcalidrawWhiteboard = ({
         return () => clearTimeout(t);
     }, [role, penSize]);
 
-    // Apply pen size changes to Excalidraw stroke width
+    // Apply pen size & color changes to Excalidraw stroke settings
     useEffect(() => {
         if (!excalidrawAPIRef.current) return;
         excalidrawAPIRef.current.updateScene({
-            appState: { currentItemStrokeWidth: penSize }
+            appState: {
+                currentItemStrokeWidth: penSize,
+                currentItemStrokeColor: penColor
+            }
         });
-    }, [penSize]);
+    }, [penSize, penColor]);
 
 
     const handlePush = (mode) => {
@@ -1242,9 +1309,12 @@ const ExcalidrawWhiteboard = ({
                     display: none !important;
                 }
 
-                /* Hide hamburger menu, library button, help button, zoom buttons, bottom bar */
+                /* Hide hamburger menu, library button, help button, zoom buttons, bottom bar, and built-in left color/properties panel */
                 .excalidraw .dropdown-menu-button.main-menu-trigger,
                 .excalidraw .main-menu-trigger,
+                .excalidraw .layer-ui__wrapper__top-left,
+                .excalidraw .App-menu_left,
+                .excalidraw .App-menu__left,
                 .excalidraw .layer-ui__wrapper__top-right,
                 .excalidraw .sidebar-trigger__label-element,
                 .excalidraw .layer-ui__wrapper__footer-left,
@@ -1604,6 +1674,141 @@ const ExcalidrawWhiteboard = ({
                                 <span className="text-base">✏️</span>
                                 <span className="text-[7px] font-bold uppercase tracking-tight mt-0.5">Pen</span>
                             </button>
+
+                            {/* 6b. Choose Color Button (auto-closes on select) */}
+                            <div className="relative">
+                                <button
+                                    onClick={() => {
+                                        setShowColorMenu(prev => !prev);
+                                        setShowPenSizeMenu(false);
+                                        setShowTextMenu(false);
+                                    }}
+                                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex flex-col items-center justify-center transition-all ${
+                                        showColorMenu
+                                            ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 ring-2 ring-indigo-400'
+                                            : 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white'
+                                    }`}
+                                    title="Choose Pen & Text Color"
+                                >
+                                    <span
+                                        className="w-4 h-4 rounded-full border-2 border-white shadow-sm"
+                                        style={{ backgroundColor: penColor }}
+                                    />
+                                    <span className="text-[7px] font-bold uppercase tracking-tight mt-0.5">Color</span>
+                                </button>
+
+                                {showColorMenu && (
+                                    <div className="absolute left-12 top-0 bg-slate-900/95 backdrop-blur-xl border border-slate-700 rounded-2xl p-2.5 shadow-2xl z-50 w-44 animate-in slide-in-from-left-2">
+                                        <div className="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-2">
+                                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Choose Color</span>
+                                            <button onClick={() => setShowColorMenu(false)} className="text-slate-400 hover:text-white text-xs">✕</button>
+                                        </div>
+                                        <div className="grid grid-cols-3 gap-2">
+                                            {[
+                                                { hex: '#1e293b', name: 'Black' },
+                                                { hex: '#2563eb', name: 'Blue' },
+                                                { hex: '#dc2626', name: 'Red' },
+                                                { hex: '#16a34a', name: 'Green' },
+                                                { hex: '#9333ea', name: 'Purple' },
+                                                { hex: '#ea580c', name: 'Orange' },
+                                                { hex: '#db2777', name: 'Pink' },
+                                                { hex: '#0d9488', name: 'Teal' },
+                                                { hex: '#ca8a04', name: 'Gold' },
+                                            ].map(c => (
+                                                <button
+                                                    key={c.hex}
+                                                    onClick={() => {
+                                                        setPenColor(c.hex);
+                                                        setShowColorMenu(false);
+                                                    }}
+                                                    className={`h-8 rounded-lg border-2 transition-all flex items-center justify-center ${
+                                                        penColor === c.hex ? 'border-white scale-105 shadow-md' : 'border-slate-700 hover:border-slate-400'
+                                                    }`}
+                                                    style={{ backgroundColor: c.hex }}
+                                                    title={c.name}
+                                                >
+                                                    {penColor === c.hex && <span className="text-white text-xs font-bold">✓</span>}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* 6c. Add Text Button */}
+                            <div className="relative">
+                                <button
+                                    onClick={() => {
+                                        setShowTextMenu(prev => !prev);
+                                        setShowColorMenu(false);
+                                        setShowPenSizeMenu(false);
+                                    }}
+                                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex flex-col items-center justify-center transition-all ${
+                                        showTextMenu || activeTool === 'text'
+                                            ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/30 ring-2 ring-emerald-400'
+                                            : 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white'
+                                    }`}
+                                    title="Add Text to Whiteboard"
+                                >
+                                    <span className="text-sm font-black">T</span>
+                                    <span className="text-[7px] font-bold uppercase tracking-tight mt-0.5">Text</span>
+                                </button>
+
+                                {showTextMenu && (
+                                    <div className="absolute left-12 top-0 bg-slate-900/95 backdrop-blur-xl border border-slate-700 rounded-2xl p-3 shadow-2xl z-50 w-64 space-y-2.5 animate-in slide-in-from-left-2">
+                                        <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Add Text to Board</span>
+                                            <button onClick={() => setShowTextMenu(false)} className="text-slate-400 hover:text-white text-xs">✕</button>
+                                        </div>
+                                        <textarea
+                                            rows={3}
+                                            value={boardTextValue}
+                                            onChange={(e) => setBoardTextValue(e.target.value)}
+                                            placeholder="Type text (English or Arabic)..."
+                                            dir="auto"
+                                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white placeholder-slate-400 outline-none focus:border-emerald-500"
+                                        />
+                                        <div className="flex items-center justify-between gap-1.5">
+                                            <span className="text-[10px] text-slate-400 font-bold">Size:</span>
+                                            <div className="flex gap-1">
+                                                {[
+                                                    { size: 20, label: 'S' },
+                                                    { size: 28, label: 'M' },
+                                                    { size: 38, label: 'L' },
+                                                    { size: 48, label: 'XL' },
+                                                ].map(sz => (
+                                                    <button
+                                                        key={sz.size}
+                                                        onClick={() => setBoardTextSize(sz.size)}
+                                                        className={`px-2 py-1 rounded-lg text-[10px] font-bold ${
+                                                            boardTextSize === sz.size ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                                                        }`}
+                                                    >
+                                                        {sz.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                        <button
+                                            onClick={handleAddTextToBoard}
+                                            disabled={!boardTextValue.trim()}
+                                            className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white rounded-xl text-xs font-bold transition-all"
+                                        >
+                                            ➕ Add to Whiteboard
+                                        </button>
+                                        <button
+                                            onClick={() => {
+                                                excalidrawAPI?.setActiveTool({ type: 'text' });
+                                                setActiveTool('text');
+                                                setShowTextMenu(false);
+                                            }}
+                                            className="w-full py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-[10px] font-semibold transition-all"
+                                        >
+                                            Click directly on board to type
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
 
                             {/* 7. Pen Size Selector */}
                             <div className="relative">
