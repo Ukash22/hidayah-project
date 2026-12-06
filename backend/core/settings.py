@@ -396,7 +396,9 @@ EMAIL_HOST_USER = (os.getenv("EMAIL_HOST_USER") or "hidayah.support@gmail.com").
 # Strip spaces (Google 16-character App Passwords are generated as 4x4 with spaces)
 EMAIL_HOST_PASSWORD = (os.getenv("EMAIL_HOST_PASSWORD") or "").replace(" ", "").strip()
 
-if not EMAIL_HOST_USER or not EMAIL_HOST_PASSWORD:
+if os.getenv("BREVO_API_KEY") or os.getenv("RESEND_API_KEY"):
+    EMAIL_BACKEND = "core.email_backend.RenderSafeEmailBackend"
+elif not EMAIL_HOST_USER or not EMAIL_HOST_PASSWORD:
     if DEBUG:
         EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
     else:
