@@ -55,6 +55,27 @@ const RemoteVideoTile = React.memo(({ id: _id, data, mode = 'stage', isStage = f
 
     const effectiveMode = mode === 'grid' ? 'grid' : (isStage || mode === 'stage' ? 'stage' : 'filmstrip');
 
+    const syncVideoState = useCallback(() => {
+        const stream = data?.stream;
+        const videoEl = videoRef.current;
+        if (!stream || !videoEl) {
+            setHasActiveVideo(false);
+            return;
+        }
+        if (videoEl.srcObject !== stream) {
+            videoEl.srcObject = stream;
+        }
+        const vTracks = stream.getVideoTracks();
+        const hasLiveEnabled = vTracks.some(t => t.readyState === 'live' && t.enabled);
+        const hasLiveUnmuted = vTracks.some(t => t.readyState === 'live' && t.enabled && !t.muted);
+        const hasDecodedFrames = videoEl.readyState >= 2 && videoEl.videoWidth > 0 && hasLiveEnabled;
+        setHasActiveVideo(hasLiveUnmuted || hasDecodedFrames);
+
+        if (stream.getTracks().length > 0 && videoEl.paused) {
+            videoEl.play().catch(() => {});
+        }
+    }, [data?.stream]);
+
     useEffect(() => {
         const stream = data?.stream;
         const videoEl = videoRef.current;
@@ -63,22 +84,9 @@ const RemoteVideoTile = React.memo(({ id: _id, data, mode = 'stage', isStage = f
             return;
         }
 
-        const syncTracks = () => {
-            if (videoEl.srcObject !== stream) {
-                videoEl.srcObject = stream;
-            }
-            const vTracks = stream.getVideoTracks();
-            const hasLive = vTracks.some(t => t.readyState === 'live' && t.enabled);
-            setHasActiveVideo(hasLive);
+        syncVideoState();
 
-            if (hasLive && videoEl.paused) {
-                videoEl.play().catch(() => {});
-            }
-        };
-
-        syncTracks();
-
-        const handleTrackChange = () => syncTracks();
+        const handleTrackChange = () => syncVideoState();
 
         const vTracks = stream.getVideoTracks();
         vTracks.forEach(t => {
@@ -90,7 +98,7 @@ const RemoteVideoTile = React.memo(({ id: _id, data, mode = 'stage', isStage = f
         stream.addEventListener('removetrack', handleTrackChange);
 
         const handleVisibility = () => {
-            if (!document.hidden && videoEl && videoEl.paused) {
+            if (!document.hidden && videoEl && videoEl.paused && stream.getTracks().length > 0) {
                 videoEl.play().catch(() => {});
             }
         };
@@ -106,7 +114,7 @@ const RemoteVideoTile = React.memo(({ id: _id, data, mode = 'stage', isStage = f
             stream.removeEventListener('removetrack', handleTrackChange);
             document.removeEventListener('visibilitychange', handleVisibility);
         };
-    }, [data?.stream]);
+    }, [data?.stream, syncVideoState]);
 
     const isHost = data?.isHost || data?.role === 'TUTOR' || data?.role === 'ADMIN';
 
@@ -123,8 +131,9 @@ const RemoteVideoTile = React.memo(({ id: _id, data, mode = 'stage', isStage = f
                     playsInline 
                     disablePictureInPicture
                     style={{ transform: 'translateZ(0)', willChange: 'transform' }}
-                    onPlaying={() => setHasActiveVideo(true)}
-                    onLoadedData={() => setHasActiveVideo(true)}
+                    onPlaying={syncVideoState}
+                    onLoadedData={syncVideoState}
+                    onResize={syncVideoState}
                     className={`w-full h-full ${isScreenShare ? 'object-contain' : 'object-contain md:object-cover'} transition-opacity duration-300 ${hasActiveVideo ? 'opacity-100' : 'opacity-0'}`}
                 />
 
@@ -212,8 +221,9 @@ const RemoteVideoTile = React.memo(({ id: _id, data, mode = 'stage', isStage = f
                     playsInline 
                     disablePictureInPicture
                     style={{ transform: 'translateZ(0)', willChange: 'transform' }}
-                    onPlaying={() => setHasActiveVideo(true)}
-                    onLoadedData={() => setHasActiveVideo(true)}
+                    onPlaying={syncVideoState}
+                    onLoadedData={syncVideoState}
+                    onResize={syncVideoState}
                     className={`w-full h-full ${isScreenShare ? 'object-contain' : 'object-cover'} transition-opacity duration-300 ${hasActiveVideo ? 'opacity-100' : 'opacity-0'}`}
                 />
 
@@ -295,8 +305,9 @@ const RemoteVideoTile = React.memo(({ id: _id, data, mode = 'stage', isStage = f
                 autoPlay 
                 muted 
                 playsInline 
-                onPlaying={() => setHasActiveVideo(true)}
-                onLoadedData={() => setHasActiveVideo(true)}
+                onPlaying={syncVideoState}
+                onLoadedData={syncVideoState}
+                onResize={syncVideoState}
                 className={`w-full h-full object-cover transition-opacity duration-300 ${hasActiveVideo ? 'opacity-100' : 'opacity-0'}`}
             />
 
@@ -618,6 +629,28 @@ const applyVideoSenderParams = (sender, isScreen = false) => {
     } catch (_e) {}
 };
 
+// Attach a local audio/video track onto an existing PeerConnection transceiver (upgrading recvonly/inactive to sendrecv)
+// or add it as a new track. Returns true if SDP renegotiation is required.
+const attachLocalTrackToPc = async (pc, kind, track, stream, isScreen = false) => {
+    if (!track || !pc || pc.signalingState === 'closed') return false;
+    const transceiver = pc.getTransceivers().find(
+        t => t.receiver?.track?.kind === kind || t.sender?.track?.kind === kind
+    );
+    if (transceiver?.sender) {
+        let needsRenegotiation = false;
+        if (transceiver.direction === 'recvonly' || transceiver.direction === 'inactive') {
+            transceiver.direction = 'sendrecv';
+            needsRenegotiation = true;
+        }
+        await transceiver.sender.replaceTrack(track).catch(() => {});
+        applyVideoSenderParams(transceiver.sender, isScreen);
+        return needsRenegotiation;
+    }
+    const sender = pc.addTrack(track, stream);
+    if (sender) applyVideoSenderParams(sender, isScreen);
+    return true;
+};
+
 const WebRTCVideoChat = ({ 
     roomId, 
     isVideoOpen: _isVideoOpen, 
@@ -879,29 +912,28 @@ const WebRTCVideoChat = ({
                 // Attach newly acquired tracks to any PeerConnections created while camera was initializing
                 const audioTrack = stream.getAudioTracks()[0] || null;
                 const videoTrack = stream.getVideoTracks()[0] || null;
-                Object.entries(peerConnections.current).forEach(([_pId, pc]) => {
+                Object.entries(peerConnections.current).forEach(async ([pId, pc]) => {
                     if (pc.signalingState === 'closed') return;
-                    const senders = pc.getSenders();
-                    if (audioTrack) {
-                        const aSender = senders.find(s => s.track?.kind === 'audio') ||
-                            pc.getTransceivers().find(t => t.receiver?.track?.kind === 'audio')?.sender;
-                        if (aSender) {
-                            aSender.replaceTrack(audioTrack).catch(() => {});
-                            applyVideoSenderParams(aSender, false);
-                        } else {
-                            const s = pc.addTrack(audioTrack, stream);
-                            if (s) applyVideoSenderParams(s, false);
-                        }
-                    }
-                    if (videoTrack) {
-                        const vSender = senders.find(s => s.track?.kind === 'video') ||
-                            pc.getTransceivers().find(t => t.receiver?.track?.kind === 'video')?.sender;
-                        if (vSender) {
-                            vSender.replaceTrack(videoTrack).catch(() => {});
-                            applyVideoSenderParams(vSender, isScreenSharingRef.current);
-                        } else {
-                            const s = pc.addTrack(videoTrack, stream);
-                            if (s) applyVideoSenderParams(s, isScreenSharingRef.current);
+                    const needsAudioReneg = await attachLocalTrackToPc(pc, 'audio', audioTrack, stream, false);
+                    const needsVideoReneg = await attachLocalTrackToPc(pc, 'video', videoTrack, stream, isScreenSharingRef.current);
+
+                    if ((needsAudioReneg || needsVideoReneg) && pc.signalingState === 'stable') {
+                        try {
+                            const offer = await pc.createOffer();
+                            const modOffer = new RTCSessionDescription({
+                                type: offer.type,
+                                sdp: optimizeSdp(offer.sdp)
+                            });
+                            await pc.setLocalDescription(modOffer);
+                            sendMessageRef.current?.(JSON.stringify({
+                                type: 'offer',
+                                peerId: myIdRef.current,
+                                targetId: pId,
+                                name: myNameRef.current,
+                                sdp: pc.localDescription
+                            }));
+                        } catch (e) {
+                            console.warn('⚠️ Late-track renegotiation failed:', e);
                         }
                     }
                 });
@@ -1236,7 +1268,7 @@ const WebRTCVideoChat = ({
             }
         };
 
-        const getPeerConnection = async (id, peerName) => {
+        const getPeerConnection = async (id, peerName, isOfferer = true) => {
             if (peerConnections.current[id] && peerConnections.current[id].signalingState !== 'closed') {
                 return peerConnections.current[id];
             }
@@ -1298,23 +1330,27 @@ const WebRTCVideoChat = ({
                 iceCandidatePoolSize: 4
             });
 
-            const activeStream = localStreamRef.current;
-            const hasAudio = activeStream && activeStream.getAudioTracks().length > 0;
-            const hasVideo = activeStream && activeStream.getVideoTracks().length > 0;
+            // Only the offerer attaches tracks / pre-creates sendrecv transceivers before setRemoteDescription.
+            // The answerer attaches local tracks onto the offer's negotiated transceivers right after setRemoteDescription.
+            if (isOfferer) {
+                const activeStream = localStreamRef.current;
+                const hasAudio = activeStream && activeStream.getAudioTracks().length > 0;
+                const hasVideo = activeStream && activeStream.getVideoTracks().length > 0;
 
-            if (activeStream && activeStream.getTracks().length > 0) {
-                activeStream.getTracks().forEach(track => {
-                    const sender = pc.addTrack(track, activeStream);
-                    if (sender) applyVideoSenderParams(sender, isScreenSharingRef.current);
-                });
-            }
+                if (activeStream && activeStream.getTracks().length > 0) {
+                    activeStream.getTracks().forEach(track => {
+                        const sender = pc.addTrack(track, activeStream);
+                        if (sender) applyVideoSenderParams(sender, isScreenSharingRef.current);
+                    });
+                }
 
-            // Pre-create sendrecv transceivers when localStream isn't ready yet so replaceTrack works with 0 renegotiation
-            if (!hasAudio) {
-                try { pc.addTransceiver('audio', { direction: activeStream ? 'recvonly' : 'sendrecv' }); } catch (_e) { /* no-op */ }
-            }
-            if (!hasVideo) {
-                try { pc.addTransceiver('video', { direction: activeStream ? 'recvonly' : 'sendrecv' }); } catch (_e) { /* no-op */ }
+                // Always pre-create sendrecv transceivers when a track isn't ready yet so late-arriving camera/mic works cleanly
+                if (!hasAudio) {
+                    try { pc.addTransceiver('audio', { direction: 'sendrecv' }); } catch (_e) { /* no-op */ }
+                }
+                if (!hasVideo) {
+                    try { pc.addTransceiver('video', { direction: 'sendrecv' }); } catch (_e) { /* no-op */ }
+                }
             }
 
             pc.onicecandidate = (event) => {
@@ -1420,7 +1456,7 @@ const WebRTCVideoChat = ({
             }));
         } 
         else if (type === 'offer' && String(data.targetId) === String(_myId)) {
-            const pc = await getPeerConnection(peerId, name);
+            const pc = await getPeerConnection(peerId, name, false);
             
             // Perfect-negotiation: polite peer rolls back on collision
             if (pc.signalingState !== 'stable') {
@@ -1434,6 +1470,13 @@ const WebRTCVideoChat = ({
 
             await pc.setRemoteDescription(new RTCSessionDescription(sdp));
             await flushIceCandidateQueue(peerId, pc);
+
+            // Attach local tracks onto the offer's negotiated transceivers before creating the answer
+            const activeStream = localStreamRef.current;
+            if (activeStream) {
+                await attachLocalTrackToPc(pc, 'audio', activeStream.getAudioTracks()[0] || null, activeStream, false);
+                await attachLocalTrackToPc(pc, 'video', activeStream.getVideoTracks()[0] || null, activeStream, isScreenSharingRef.current);
+            }
 
             const answer = await pc.createAnswer();
             const modAnswer = new RTCSessionDescription({
