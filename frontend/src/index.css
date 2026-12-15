@@ -117,6 +117,18 @@ html {
     --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
+  /* Keep Google Translate widget invisible while preserving custom top language bar */
+  .goog-te-banner-frame.skiptranslate,
+  iframe.skiptranslate,
+  .VIpgJd-ZVi9od-ORHb-OEVmcd,
+  #goog-gt-tt,
+  .goog-te-balloon-frame {
+    display: none !important;
+  }
+  body {
+    top: 0 !important;
+  }
+
   * {
     margin: 0;
     padding: 0;

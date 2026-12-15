@@ -1,8 +1,11 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
+import { useLocale } from '../../context/LocaleContext';
 
 const AvailabilityManager = ({ formData, addAvailabilitySlot, removeAvailabilitySlot, updateAvailabilitySlot, totalWeeklyHours, totalMonthlyHours, monthlyEarnings }) => {
+    const { formatPrice, timezone } = useLocale();
+    const activeTz = formData.timezone || timezone;
     const formatTime12h = (t) => {
         if (!t) return '';
         let [h, m] = t.split(':');
@@ -21,7 +24,7 @@ const AvailabilityManager = ({ formData, addAvailabilitySlot, removeAvailability
                         <span className="w-1.5 h-6 bg-emerald-500 rounded-full"></span>
                         Instructor Availability
                     </h4>
-                    <p className="text-[11px] text-slate-500 font-semibold uppercase tracking-wide mt-1">Set your standard weekly operating hours</p>
+                    <p className="text-[11px] text-slate-500 font-semibold uppercase tracking-wide mt-1">Set your standard weekly operating hours ({activeTz})</p>
                 </div>
                 <button 
                     type="button"
@@ -114,8 +117,7 @@ const AvailabilityManager = ({ formData, addAvailabilitySlot, removeAvailability
                 <div className="bg-emerald-500/10 p-6 rounded-3xl border border-emerald-500/30 flex flex-col items-center text-center">
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-500 mb-2">Est. Earnings</span>
                     <div className="flex items-baseline gap-1">
-                        <span className="text-sm font-bold text-emerald-400">₦</span>
-                        <span className="text-3xl font-bold text-emerald-500 font-display">{monthlyEarnings.toLocaleString()}</span>
+                        <span className="text-3xl font-bold text-emerald-500 font-display">{formatPrice(monthlyEarnings)}</span>
                         <span className="text-xs font-bold text-emerald-500 uppercase ml-1">/ Month</span>
                     </div>
                 </div>

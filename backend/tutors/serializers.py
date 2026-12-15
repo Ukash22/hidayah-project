@@ -295,6 +295,8 @@ class TutorRegisterSerializer(serializers.Serializer):
                 phone=phone_val,
                 gender=data.get('gender'),
                 country=data.get('country'),
+                timezone=_get('timezone', default='Africa/Lagos'),
+                preferred_language=_get('preferred_language', 'preferredLanguage', 'English'),
             )
 
             raw_has_online = _get('has_online_exp', 'hasOnlineExp')

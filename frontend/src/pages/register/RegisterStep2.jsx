@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { useLocale } from '../../context/LocaleContext';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const LEVELS = [
@@ -35,6 +36,7 @@ export default function RegisterStep2({
     addScheduleSlot, removeScheduleSlot, updateScheduleSlot,
     pricingTiers = {}, preSelectedTutorName = '',
 }) {
+    const { formatPrice, timezone, convertWeeklySlot } = useLocale();
     const hourlyRate = pricingTiers[learning.classType];
 
     return (
@@ -124,12 +126,12 @@ export default function RegisterStep2({
                                     </span>
                                 </div>
                                 <p className="text-xs font-semibold text-slate-500 mt-0.5">
-                                    Base ₦{baseRate.toLocaleString()} × {hrs}h + sibling add-on per session
+                                    Base {formatPrice(baseRate)} × {hrs}h + sibling add-on per session
                                 </p>
                             </div>
                             <div className="text-right">
-                                <p className="text-xs text-slate-400 line-through">₦{undiscountedCost.toLocaleString()}</p>
-                                <p className="text-xl font-bold text-emerald-700">₦{sessionCost.toLocaleString()}</p>
+                                <p className="text-xs text-slate-400 line-through">{formatPrice(undiscountedCost)}</p>
+                                <p className="text-xl font-bold text-emerald-700">{formatPrice(sessionCost)}</p>
                                 <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-600">Per session</p>
                             </div>
                         </div>
@@ -158,8 +160,8 @@ export default function RegisterStep2({
                                 </p>
                             </div>
                             <div className="text-right">
-                                <p className="text-xs text-slate-400 line-through">₦{undiscountedCost.toLocaleString()}</p>
-                                <p className="text-xl font-bold text-blue-700">₦{sessionCost.toLocaleString()}</p>
+                                <p className="text-xs text-slate-400 line-through">{formatPrice(undiscountedCost)}</p>
+                                <p className="text-xl font-bold text-blue-700">{formatPrice(sessionCost)}</p>
                                 <p className="text-[10px] font-semibold uppercase tracking-wide text-blue-600">Total per session slot</p>
                             </div>
                         </div>
@@ -174,13 +176,13 @@ export default function RegisterStep2({
                                     {learning.classType === 'ONE_ON_ONE' ? 'One-on-One' : 'Group'} Rate
                                 </p>
                                 <p className="text-xs font-semibold text-slate-500 mt-0.5">
-                                    ₦{hourlyRate.toLocaleString()} × {learning.hoursPerSession} hr
+                                    {formatPrice(hourlyRate)} × {learning.hoursPerSession} hr
                                     {learning.hoursPerSession !== '1' ? 's' : ''} per session
                                 </p>
                             </div>
                             <div className="text-right">
                                 <p className="text-xl font-bold text-primary">
-                                    ₦{(hourlyRate * parseFloat(learning.hoursPerSession)).toLocaleString()}
+                                    {formatPrice(hourlyRate * parseFloat(learning.hoursPerSession))}
                                 </p>
                                 <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Per session</p>
                             </div>
@@ -235,25 +237,40 @@ export default function RegisterStep2({
             {/* Schedule slots */}
             <div>
                 <div className="flex items-center justify-between mb-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Preferred Schedule</p>
+                    <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Preferred Schedule</p>
+                        <p className="text-[10px] text-slate-400 font-semibold">Times shown in your timezone ({timezone})</p>
+                    </div>
                     <button type="button" onClick={addScheduleSlot} className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-primary hover:text-primary-dark">
                         <Plus size={12} /> Add slot
                     </button>
                 </div>
                 <div className="space-y-2">
-                    {learning.schedule.map((slot, i) => (
-                        <div key={i} className="flex flex-col sm:flex-row gap-2 items-start sm:items-center">
-                            <select className={`${inputCls} flex-1 py-2.5 text-sm`} value={slot.day} onChange={e => updateScheduleSlot(i, 'day', e.target.value)}>
-                                {DAYS.map(d => <option key={d}>{d}</option>)}
-                            </select>
-                            <input type="time" className={`${inputCls} flex-1 py-2.5 text-sm`} value={slot.time} onChange={e => updateScheduleSlot(i, 'time', e.target.value)} />
-                            {learning.schedule.length > 1 && (
-                                <button type="button" onClick={() => removeScheduleSlot(i)} className="text-slate-300 hover:text-red-400 transition-colors">
-                                    <Trash2 size={16} />
-                                </button>
-                            )}
-                        </div>
-                    ))}
+                    {learning.schedule.map((slot, i) => {
+                        const watEquivalent = timezone !== 'Africa/Lagos' && slot.day && slot.time
+                            ? convertWeeklySlot(slot.day, slot.time, timezone, 'Africa/Lagos')
+                            : null;
+                        return (
+                            <div key={i} className="space-y-1">
+                                <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                                    <select className={`${inputCls} flex-1 py-2.5 text-sm`} value={slot.day} onChange={e => updateScheduleSlot(i, 'day', e.target.value)}>
+                                        {DAYS.map(d => <option key={d}>{d}</option>)}
+                                    </select>
+                                    <input type="time" className={`${inputCls} flex-1 py-2.5 text-sm`} value={slot.time} onChange={e => updateScheduleSlot(i, 'time', e.target.value)} />
+                                    {learning.schedule.length > 1 && (
+                                        <button type="button" onClick={() => removeScheduleSlot(i)} className="text-slate-300 hover:text-red-400 transition-colors self-end sm:self-center">
+                                            <Trash2 size={16} />
+                                        </button>
+                                    )}
+                                </div>
+                                {watEquivalent && (
+                                    <p className="text-[10px] font-semibold text-indigo-600 ml-1">
+                                        🇳🇬 Nigeria (WAT) tutor view: {watEquivalent.label}
+                                    </p>
+                                )}
+                            </div>
+                        );
+                    })}
                 </div>
             </div>
         </>

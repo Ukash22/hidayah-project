@@ -1,9 +1,32 @@
 import React from 'react';
-import { Globe, Phone, MapPin, Image as ImageIcon } from 'lucide-react';
+import { Globe, Phone, MapPin, Image as ImageIcon, Clock } from 'lucide-react';
 import { COUNTRIES } from '../../constants/registration';
 import DefaultFileUploadBox from './FileUploadBox';
+import { useLocale, COUNTRY_TO_TIMEZONE, getCurrencyForCountry } from '../../context/LocaleContext';
 
 const ProfileFields = ({ formData, handleChange, handleFileChange, files, FileUploadBox = DefaultFileUploadBox }) => {
+    const { commonTimezones, timezone, setTimezone, setCurrency } = useLocale();
+    const activeTz = formData.timezone || timezone;
+    const hasCustomTz = !commonTimezones.some(tz => tz.value === activeTz);
+
+    const onCountryChange = (e) => {
+        handleChange(e);
+        const country = e.target.value;
+        const mappedTz = COUNTRY_TO_TIMEZONE[country];
+        if (mappedTz) {
+            handleChange({ target: { name: 'timezone', value: mappedTz } });
+            setTimezone(mappedTz);
+        }
+        if (country) {
+            setCurrency(getCurrencyForCountry(country));
+        }
+    };
+
+    const onTimezoneChange = (e) => {
+        handleChange(e);
+        setTimezone(e.target.value);
+    };
+
     return (
         <div className="space-y-6">
             <div className="grid md:grid-cols-2 gap-4">
@@ -41,7 +64,7 @@ const ProfileFields = ({ formData, handleChange, handleFileChange, files, FileUp
                     <label htmlFor="tutor-country" className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 ml-1">Country *</label>
                     <div className="relative">
                         <Globe className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600" size={18} />
-                        <select id="tutor-country" name="country" required value={formData.country} onChange={handleChange} autoComplete="country-name" className="w-full bg-black/40 border border-white/15 rounded-2xl p-4 pl-12 text-white font-bold outline-none focus:border-blue-500/30 transition-all appearance-none cursor-pointer font-display">
+                        <select id="tutor-country" name="country" required value={formData.country} onChange={onCountryChange} autoComplete="country-name" className="w-full bg-black/40 border border-white/15 rounded-2xl p-4 pl-12 text-white font-bold outline-none focus:border-blue-500/30 transition-all appearance-none cursor-pointer font-display">
                             <option value="" className="bg-[#0a0c10]">Select Country</option>
                             {COUNTRIES.map(group => (
                                 <optgroup key={group.label} label={group.label} className="bg-[#0a0c10]">
@@ -63,6 +86,20 @@ const ProfileFields = ({ formData, handleChange, handleFileChange, files, FileUp
                     required
                     label="Profile Photo"
                 />
+            </div>
+            <div className="space-y-2">
+                <label htmlFor="tutor-timezone" className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 ml-1">Time Zone *</label>
+                <div className="relative">
+                    <Clock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600" size={18} />
+                    <select id="tutor-timezone" name="timezone" required value={activeTz} onChange={onTimezoneChange} className="w-full bg-black/40 border border-white/15 rounded-2xl p-4 pl-12 text-white font-bold outline-none focus:border-blue-500/30 transition-all appearance-none cursor-pointer font-display">
+                        {hasCustomTz && <option value={activeTz} className="bg-[#0a0c10]">{activeTz}</option>}
+                        {commonTimezones.map(tz => (
+                            <option key={tz.value} value={tz.value} className="bg-[#0a0c10]">
+                                {tz.label} ({tz.offset})
+                            </option>
+                        ))}
+                    </select>
+                </div>
             </div>
             <div className="space-y-2">
                 <label htmlFor="tutor-address" className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 ml-1">Full Address *</label>

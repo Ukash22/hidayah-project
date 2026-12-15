@@ -55,7 +55,8 @@ const TutorRegister = () => {
 
     const DEFAULT_FORM = {
         firstName: '', lastName: '', age: '', email: '', phone: '', gender: 'Male',
-        country: '', address: '', experienceYears: '0', subjects: [], languages: '',
+        country: '', timezone: (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'Africa/Lagos'),
+        address: '', experienceYears: '0', subjects: [], languages: '',
         hasOnlineExp: false, deviceType: 'COMPUTER', hourlyRate: '1500',
         networkType: '', availabilitySlots: [{ day: 'Monday', startTime: '08:00', endTime: '12:00' }],
         username: '', password: '', confirmPassword: ''
@@ -180,6 +181,7 @@ const TutorRegister = () => {
                 multiForm.append('last_name', formData.lastName || '');
                 multiForm.append('phone_number', formData.phone || '');
                 multiForm.append('experience_years', formData.experienceYears || '0');
+                multiForm.append('timezone', formData.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos');
 
                 // Cloudinary URLs if available
                 if (uploadedUrls.image) multiForm.append('image_url', uploadedUrls.image);
@@ -205,6 +207,7 @@ const TutorRegister = () => {
                     last_name: formData.lastName,
                     phone_number: formData.phone,
                     experience_years: formData.experienceYears,
+                    timezone: formData.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos',
                     subjects_to_teach: formData.subjects.join(', '),
                     availability_hours: formData.availabilitySlots.map(s => `${s.day}: ${s.startTime} - ${s.endTime}`).join(', '),
                     availabilitySlots: formData.availabilitySlots,

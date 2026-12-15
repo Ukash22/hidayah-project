@@ -7,10 +7,14 @@ export const LANGUAGES = [
     { code: 'es', label: 'Spanish', native: 'Español', flag: '🇪🇸', dir: 'ltr' },
     { code: 'ur', label: 'Urdu', native: 'اردو', flag: '🇵🇰', dir: 'rtl' },
     { code: 'ha', label: 'Hausa', native: 'Hausa', flag: '🇳🇬', dir: 'ltr' },
+    { code: 'tr', label: 'Turkish', native: 'Türkçe', flag: '🇹🇷', dir: 'ltr' },
+    { code: 'ms', label: 'Malay', native: 'Bahasa Melayu', flag: '🇲🇾', dir: 'ltr' },
+    { code: 'de', label: 'German', native: 'Deutsch', flag: '🇩🇪', dir: 'ltr' },
+    { code: 'pt', label: 'Portuguese', native: 'Português', flag: '🇵🇹', dir: 'ltr' },
 ];
 
 export const COMMON_TIMEZONES = [
-    { value: 'Africa/Lagos', label: 'West Africa Time (Lagos / WAT)', offset: 'UTC+1' },
+    { value: 'Africa/Lagos', label: 'Nigeria / West Africa (WAT)', offset: 'UTC+1' },
     { value: 'Europe/London', label: 'United Kingdom (London / GMT/BST)', offset: 'UTC+0/+1' },
     { value: 'America/New_York', label: 'US Eastern (New York / EST/EDT)', offset: 'UTC-5/-4' },
     { value: 'America/Chicago', label: 'US Central (Chicago / CST/CDT)', offset: 'UTC-6/-5' },
@@ -18,14 +22,63 @@ export const COMMON_TIMEZONES = [
     { value: 'America/Toronto', label: 'Canada Eastern (Toronto)', offset: 'UTC-5/-4' },
     { value: 'Asia/Riyadh', label: 'Saudi Arabia (Riyadh / AST)', offset: 'UTC+3' },
     { value: 'Asia/Dubai', label: 'UAE (Dubai / GST)', offset: 'UTC+4' },
+    { value: 'Asia/Qatar', label: 'Qatar (Doha / AST)', offset: 'UTC+3' },
     { value: 'Asia/Karachi', label: 'Pakistan (Karachi / PKT)', offset: 'UTC+5' },
     { value: 'Asia/Kuala_Lumpur', label: 'Malaysia (Kuala Lumpur / MYT)', offset: 'UTC+8' },
-    { value: 'Europe/Paris', label: 'Central Europe (Paris / CET)', offset: 'UTC+1/+2' },
+    { value: 'Europe/Paris', label: 'Central Europe (Paris / Berlin / CET)', offset: 'UTC+1/+2' },
+    { value: 'Europe/Istanbul', label: 'Turkey (Istanbul / TRT)', offset: 'UTC+3' },
     { value: 'Africa/Cairo', label: 'Egypt (Cairo / EET)', offset: 'UTC+2' },
     { value: 'Africa/Johannesburg', label: 'South Africa (Johannesburg / SAST)', offset: 'UTC+2' },
     { value: 'Australia/Sydney', label: 'Australia Eastern (Sydney / AEST)', offset: 'UTC+10/+11' },
     { value: 'UTC', label: 'Coordinated Universal Time (UTC)', offset: 'UTC+0' },
 ];
+
+export const COUNTRY_TO_TIMEZONE = {
+    'Nigeria': 'Africa/Lagos',
+    'Ghana': 'UTC',
+    'United Kingdom': 'Europe/London',
+    'United States': 'America/New_York',
+    'Canada': 'America/Toronto',
+    'Saudi Arabia': 'Asia/Riyadh',
+    'United Arab Emirates': 'Asia/Dubai',
+    'UAE': 'Asia/Dubai',
+    'Qatar': 'Asia/Qatar',
+    'Kuwait': 'Asia/Riyadh',
+    'Pakistan': 'Asia/Karachi',
+    'Malaysia': 'Asia/Kuala_Lumpur',
+    'Egypt': 'Africa/Cairo',
+    'South Africa': 'Africa/Johannesburg',
+    'France': 'Europe/Paris',
+    'Germany': 'Europe/Paris',
+    'Turkey': 'Europe/Istanbul',
+    'Australia': 'Australia/Sydney',
+};
+
+export const INTERNATIONAL_COUNTRIES = [
+    'Nigeria',
+    'United Kingdom',
+    'United States',
+    'Canada',
+    'Saudi Arabia',
+    'United Arab Emirates',
+    'Qatar',
+    'Kuwait',
+    'Pakistan',
+    'Malaysia',
+    'Egypt',
+    'Ghana',
+    'South Africa',
+    'France',
+    'Germany',
+    'Turkey',
+    'Australia',
+    'Other',
+];
+
+export const getCurrencyForCountry = (country) => {
+    if (!country) return 'NGN';
+    return String(country).trim().toLowerCase() === 'nigeria' ? 'NGN' : 'USD';
+};
 
 export const DEFAULT_NGN_PER_USD = 1600;
 
@@ -224,6 +277,25 @@ const TRANSLATIONS = {
     },
 };
 
+// Patch DOM removeChild/insertBefore safely so Google Translate text wrapping never crashes React
+if (typeof Node !== 'undefined' && !Node.prototype.__hidayahPatched) {
+    Node.prototype.__hidayahPatched = true;
+    const origRemoveChild = Node.prototype.removeChild;
+    Node.prototype.removeChild = function (child) {
+        if (child && child.parentNode !== this) {
+            return child;
+        }
+        return origRemoveChild.apply(this, arguments);
+    };
+    const origInsertBefore = Node.prototype.insertBefore;
+    Node.prototype.insertBefore = function (newNode, refNode) {
+        if (refNode && refNode.parentNode !== this) {
+            return newNode;
+        }
+        return origInsertBefore.apply(this, arguments);
+    };
+}
+
 const detectBrowserTimezone = () => {
     try {
         return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos';
@@ -240,6 +312,75 @@ const detectDefaultCurrency = (tz) => {
         // ignore storage errors
     }
     return tz === 'Africa/Lagos' ? 'NGN' : 'USD';
+};
+
+const DAY_INDEX = {
+    sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6,
+};
+
+// Convert a recurring weekly slot (e.g. "Monday" "16:00" in `fromTz`) to `toTz`
+export const convertWeeklySlot = (dayName, timeStr, fromTz = 'Africa/Lagos', toTz = 'Africa/Lagos') => {
+    if (!dayName || !timeStr) return { day: dayName || '', time: timeStr || '', label: `${dayName} ${timeStr}` };
+    try {
+        const [hh, mm] = String(timeStr).split(':').map(n => parseInt(n, 10));
+        if (Number.isNaN(hh) || Number.isNaN(mm)) return { day: dayName, time: timeStr, label: `${dayName} ${timeStr}` };
+
+        const targetDow = DAY_INDEX[String(dayName).trim().toLowerCase()];
+        if (targetDow === undefined) return { day: dayName, time: timeStr, label: `${dayName} ${timeStr}` };
+
+        // Pick a reference date in the current week matching targetDow
+        const now = new Date();
+        const diffDays = targetDow - now.getUTCDay();
+        const refUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + diffDays, hh, mm, 0));
+
+        // Find the UTC instant whose wall-clock in `fromTz` equals `hh:mm` on `targetDow`
+        const partsFrom = new Intl.DateTimeFormat('en-US', {
+            timeZone: fromTz,
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', hour12: false,
+        }).formatToParts(refUtc);
+        const getPart = (parts, type) => parseInt(parts.find(p => p.type === type)?.value || '0', 10);
+        const tzAsUtcMs = Date.UTC(
+            getPart(partsFrom, 'year'),
+            getPart(partsFrom, 'month') - 1,
+            getPart(partsFrom, 'day'),
+            getPart(partsFrom, 'hour') % 24,
+            getPart(partsFrom, 'minute')
+        );
+        const offsetMs = tzAsUtcMs - refUtc.getTime();
+        const exactInstant = new Date(refUtc.getTime() - offsetMs);
+
+        const formattedDay = new Intl.DateTimeFormat('en-US', { timeZone: toTz, weekday: 'short' }).format(exactInstant);
+        const formattedTime = new Intl.DateTimeFormat('en-US', {
+            timeZone: toTz, hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
+        }).format(exactInstant);
+
+        return {
+            day: formattedDay,
+            time: formattedTime,
+            label: `${formattedDay} ${formattedTime}`,
+        };
+    } catch {
+        return { day: dayName, time: timeStr, label: `${dayName} ${timeStr}` };
+    }
+};
+
+const triggerGoogleTranslate = (langCode) => {
+    if (typeof document === 'undefined') return;
+    try {
+        const cookieVal = langCode === 'en' ? '/en/en' : `/en/${langCode}`;
+        document.cookie = `googtrans=${cookieVal}; path=/`;
+        if (window.location.hostname.includes('.')) {
+            document.cookie = `googtrans=${cookieVal}; path=/; domain=${window.location.hostname}`;
+        }
+        const combo = document.querySelector('select.goog-te-combo');
+        if (combo) {
+            combo.value = langCode;
+            combo.dispatchEvent(new Event('change'));
+        }
+    } catch {
+        // ignore if translate script blocked/offline
+    }
 };
 
 const LocaleContext = createContext(null);
@@ -264,10 +405,37 @@ export const LocaleProvider = ({ children }) => {
     const [currency, setCurrencyState] = useState(() => detectDefaultCurrency(detectBrowserTimezone()));
     const [ngnPerUsd, setNgnPerUsd] = useState(DEFAULT_NGN_PER_USD);
 
+    // Load hidden Google Translate element once so selecting any language translates the entire site
+    useEffect(() => {
+        if (typeof window === 'undefined' || document.getElementById('google-translate-script')) return;
+        window.googleTranslateElementInit = () => {
+            if (window.google?.translate?.TranslateElement) {
+                new window.google.translate.TranslateElement(
+                    {
+                        pageLanguage: 'en',
+                        includedLanguages: LANGUAGES.map(l => l.code).join(','),
+                        autoDisplay: false,
+                    },
+                    'google_translate_element'
+                );
+                if (language !== 'en') {
+                    setTimeout(() => triggerGoogleTranslate(language), 400);
+                }
+            }
+        };
+        const script = document.createElement('script');
+        script.id = 'google-translate-script';
+        script.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+        script.async = true;
+        document.body.appendChild(script);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     const setLanguage = useCallback((code) => {
         const valid = LANGUAGES.some(l => l.code === code) ? code : 'en';
         setLanguageState(valid);
         try { localStorage.setItem('hidayah_language', valid); } catch {}
+        triggerGoogleTranslate(valid);
     }, []);
 
     const setTimezone = useCallback((tz) => {
@@ -294,7 +462,6 @@ export const LocaleProvider = ({ children }) => {
         return dict[key] || TRANSLATIONS.en[key] || fallback || key;
     }, [language]);
 
-    // Format a date/ISO timestamp in the user's selected timezone
     const formatInTimezone = useCallback((dateInput, targetTz = timezone, options = {}) => {
         if (!dateInput) return '';
         try {
@@ -314,7 +481,6 @@ export const LocaleProvider = ({ children }) => {
         }
     }, [timezone, language]);
 
-    // Convert a numeric NGN amount into the active currency ('NGN' or 'USD')
     const convertFromNgn = useCallback((ngnAmount, targetCurrency = currency) => {
         const num = parseFloat(String(ngnAmount ?? 0).replace(/[^0-9.-]/g, '')) || 0;
         if (targetCurrency === 'USD') {
@@ -344,12 +510,14 @@ export const LocaleProvider = ({ children }) => {
         setNgnPerUsd,
         t,
         formatInTimezone,
+        convertWeeklySlot,
         convertFromNgn,
         formatPrice,
     }), [language, setLanguage, timezone, setTimezone, currency, setCurrency, ngnPerUsd, t, formatInTimezone, convertFromNgn, formatPrice]);
 
     return (
         <LocaleContext.Provider value={value}>
+            <div id="google_translate_element" className="hidden" aria-hidden="true" />
             {children}
         </LocaleContext.Provider>
     );

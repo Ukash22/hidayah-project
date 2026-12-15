@@ -243,7 +243,7 @@ export default function Register() {
                 phone: account.phone || null,
                 country: account.country || null,
                 dob: account.dob || null,
-                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                timezone: account.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
                 preferred_language: 'English',
                 class_type: learning.classType,
                 level: learning.level,

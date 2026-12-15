@@ -1,4 +1,10 @@
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Globe, Clock } from 'lucide-react';
+import {
+    useLocale,
+    INTERNATIONAL_COUNTRIES,
+    COUNTRY_TO_TIMEZONE,
+    getCurrencyForCountry,
+} from '../../context/LocaleContext';
 
 const Field = ({ label, children }) => (
     <label className="flex flex-col gap-1.5">
@@ -10,14 +16,34 @@ const Field = ({ label, children }) => (
 const inputCls = "w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3.5 text-slate-900 font-bold outline-none focus:border-primary/40 focus:bg-white transition-all";
 
 export default function RegisterStep1({ account, setAccount, showPass, setShowPass, showConfirmPass, setShowConfirmPass }) {
+    const { timezone, setTimezone, commonTimezones, currency, setCurrency } = useLocale();
     const set = (key) => (e) => setAccount(a => ({ ...a, [key]: e.target.value }));
+
+    const activeTz = account.timezone || timezone;
+    const hasCustomTz = !commonTimezones.some(tz => tz.value === activeTz);
+
+    const handleCountryChange = (e) => {
+        const country = e.target.value;
+        const mappedTz = COUNTRY_TO_TIMEZONE[country] || activeTz;
+        const mappedCurrency = getCurrencyForCountry(country);
+        setAccount(a => ({ ...a, country, timezone: mappedTz }));
+        if (mappedTz) setTimezone(mappedTz);
+        setCurrency(mappedCurrency);
+    };
+
+    const handleTimezoneChange = (e) => {
+        const tz = e.target.value;
+        setAccount(a => ({ ...a, timezone: tz }));
+        setTimezone(tz);
+    };
+
     return (
         <>
             <h2 className="text-lg font-bold text-primary uppercase tracking-widest mb-6 flex items-center gap-2">
                 <span className="w-7 h-7 bg-primary text-white rounded-lg flex items-center justify-center text-xs">1</span>
                 Your Account
             </h2>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label="First Name">
                     <input className={inputCls} value={account.firstName} onChange={set('firstName')} placeholder="e.g. Fatima" autoComplete="given-name" />
                 </Field>
@@ -56,10 +82,55 @@ export default function RegisterStep1({ account, setAccount, showPass, setShowPa
                     </select>
                 </Field>
                 <Field label="Phone (optional)">
-                    <input className={inputCls} value={account.phone} onChange={set('phone')} placeholder="+234..." autoComplete="tel" />
+                    <input className={inputCls} value={account.phone} onChange={set('phone')} placeholder="+234... or +44..." autoComplete="tel" />
                 </Field>
-                <Field label="Country (optional)">
-                    <input className={inputCls} value={account.country} onChange={set('country')} placeholder="e.g. Nigeria" autoComplete="country-name" />
+                <Field label="Country">
+                    <div className="relative">
+                        <Globe size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                        <select className={`${inputCls} pl-10`} value={account.country} onChange={handleCountryChange} autoComplete="country-name">
+                            <option value="">Select Country</option>
+                            {INTERNATIONAL_COUNTRIES.map(c => (
+                                <option key={c} value={c}>{c}</option>
+                            ))}
+                        </select>
+                    </div>
+                </Field>
+                <Field label="Time Zone">
+                    <div className="relative">
+                        <Clock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                        <select className={`${inputCls} pl-10`} value={activeTz} onChange={handleTimezoneChange}>
+                            {hasCustomTz && <option value={activeTz}>{activeTz}</option>}
+                            {commonTimezones.map(tz => (
+                                <option key={tz.value} value={tz.value}>{tz.label} ({tz.offset})</option>
+                            ))}
+                        </select>
+                    </div>
+                </Field>
+                <Field label="Payment Currency">
+                    <div className="grid grid-cols-2 gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setCurrency('NGN')}
+                            className={`py-3.5 px-3 rounded-2xl text-xs font-bold border transition-all ${
+                                currency === 'NGN'
+                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-emerald-400'
+                            }`}
+                        >
+                            🇳🇬 Naira (₦)
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setCurrency('USD')}
+                            className={`py-3.5 px-3 rounded-2xl text-xs font-bold border transition-all ${
+                                currency === 'USD'
+                                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-indigo-400'
+                            }`}
+                        >
+                            🌍 Dollars ($)
+                        </button>
+                    </div>
                 </Field>
             </div>
         </>
