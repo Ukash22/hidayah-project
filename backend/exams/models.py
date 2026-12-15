@@ -11,6 +11,14 @@ class Exam(models.Model):
         ('NECO', 'NECO'),
         ('JSSCE', 'JSSCE'),
         ('PRIMARY', 'Common Entrance (Primary)'),
+        ('IGCSE', 'Cambridge IGCSE'),
+        ('O_LEVEL', 'Cambridge O Level'),
+        ('A_LEVEL', 'Cambridge AS & A Level'),
+        ('GCSE', 'UK GCSE'),
+        ('IB', 'IB Diploma / MYP'),
+        ('SAT', 'SAT'),
+        ('IELTS', 'IELTS'),
+        ('TOEFL', 'TOEFL'),
         ('INTERNAL', 'Internal Assessment'),
     )
     

@@ -409,6 +409,7 @@ else:
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL") or (f"Hidayah e-Madarasah <{EMAIL_HOST_USER}>" if EMAIL_HOST_USER else "Hidayah e-Madarasah <hidayah.support@gmail.com>")
 SERVER_EMAIL = EMAIL_HOST_USER or "hidayah.support@gmail.com"
 EMAIL_TIMEOUT = 30 # seconds
+NGN_PER_USD = float(os.getenv("NGN_PER_USD", "1600"))
 
 # Zoom API Configuration
 ZOOM_ACCOUNT_ID = os.getenv('ZOOM_ACCOUNT_ID')

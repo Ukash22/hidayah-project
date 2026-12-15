@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import api, { getApiError } from '../services/api';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
+import { useLocale } from '../context/LocaleContext';
 
 const PaymentPage = () => {
     const { user, token } = useAuth();
+    const { currency, setCurrency, formatPrice } = useLocale();
     const navigate = useNavigate();
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -140,8 +142,8 @@ const PaymentPage = () => {
                 : `/api/payments/initiate/`;
             
             const payload = bookingId 
-                ? { booking_id: bookingId }
-                : { amount: loadAmount, method: paymentMethod };
+                ? { booking_id: bookingId, currency }
+                : { amount: loadAmount, method: paymentMethod, currency };
 
             const response = await api.post(endpoint, payload, { headers: { Authorization: `Bearer ${token}` } });
 

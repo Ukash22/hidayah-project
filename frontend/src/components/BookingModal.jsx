@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { X, Calendar, Users, Info } from 'lucide-react';
 import api from '../services/api';
+import { useLocale } from '../context/LocaleContext';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -47,6 +48,7 @@ export default function BookingModal({
     }, [onClose]);
 
     // Active configuration
+    const { formatPrice, timezone } = useLocale();
     const structure = bookingData.class_structure || 'One-on-One';
     const isFamilyShared = structure === 'FAMILY_SHARED';
     const isFamilyBundle = structure === 'FAMILY_BUNDLE';
@@ -184,7 +186,7 @@ export default function BookingModal({
                     <div>
                         <h3 className="text-lg font-bold text-white leading-tight">{tutor.full_name}</h3>
                         <p className="text-sm text-slate-400 mt-0.5">
-                            ₦{tutor.hourly_rate?.toLocaleString()}/hr
+                            {formatPrice(tutor.hourly_rate)}/hr · <span className="text-xs text-slate-500">{timezone}</span>
                             {tutor.subjects_to_teach && (
                                 <> · {tutor.subjects_to_teach.split(',')[0]?.trim()}</>
                             )}

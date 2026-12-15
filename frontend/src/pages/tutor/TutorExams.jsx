@@ -272,6 +272,14 @@ export default function TutorExams() {
                                     <label className="text-[11px] font-semibold uppercase text-slate-500 tracking-wide ml-1">Type</label>
                                     <select value={examFormData.exam_type} onChange={e => setExamFormData({ ...examFormData, exam_type: e.target.value })} className="w-full px-6 py-4 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 font-bold focus:border-primary/50 transition-all text-xs">
                                         <option value="INTERNAL">Internal</option>
+                                        <option value="IGCSE">Cambridge IGCSE</option>
+                                        <option value="O_LEVEL">Cambridge O Level</option>
+                                        <option value="A_LEVEL">Cambridge AS &amp; A Level</option>
+                                        <option value="GCSE">UK GCSE</option>
+                                        <option value="IB">IB Diploma / MYP</option>
+                                        <option value="SAT">SAT</option>
+                                        <option value="IELTS">IELTS</option>
+                                        <option value="TOEFL">TOEFL</option>
                                         <option value="JAMB">JAMB Simulation</option>
                                         <option value="WAEC">WAEC Simulation</option>
                                         <option value="NECO">NECO Simulation</option>

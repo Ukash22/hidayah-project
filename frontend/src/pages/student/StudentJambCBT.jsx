@@ -6,8 +6,11 @@ import { SkeletonCard } from '../../components/ui';
 
 const JambCBT = lazy(() => import('../../components/JambCBT'));
 
-const JAMB_LEVELS = ['JAMB', 'WAEC', 'NECO', 'JUNIOR_WAEC'];
-const JAMB_KEYWORDS = ['Prep', 'JAMB', 'WAEC', 'NECO', 'BECE'];
+const JAMB_LEVELS = [
+    'JAMB', 'WAEC', 'NECO', 'JUNIOR_WAEC',
+    'CAMBRIDGE_IGCSE', 'CAMBRIDGE_ALEVEL', 'IB_DIPLOMA', 'SAT_PREP', 'IELTS_PREP',
+];
+const JAMB_KEYWORDS = ['Prep', 'JAMB', 'WAEC', 'NECO', 'BECE', 'IGCSE', 'Cambridge', 'SAT', 'IELTS', 'IB', 'A-Level'];
 
 export default function StudentJambCBT() {
     const { token } = useAuth();
@@ -43,7 +46,7 @@ export default function StudentJambCBT() {
             <div className="py-24 text-center bg-slate-50 dark:bg-slate-800/60 rounded-card-lg border border-dashed border-slate-200 dark:border-slate-700">
                 <div className="w-20 h-20 bg-primary/5 rounded-full flex items-center justify-center text-3xl mx-auto mb-8">🎯</div>
                 <h4 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-2">Not applicable</h4>
-                <p className="text-slate-500 font-bold italic max-w-sm mx-auto">The JAMB CBT module is available to students enrolled in JAMB, WAEC, NECO, or BECE preparation programmes.</p>
+                <p className="text-slate-500 font-bold italic max-w-sm mx-auto">The CBT Simulator is available to students enrolled in Cambridge IGCSE, A-Level, IB, SAT, IELTS, JAMB, WAEC, NECO, or BECE preparation programmes.</p>
             </div>
         </>
     );
@@ -51,7 +54,7 @@ export default function StudentJambCBT() {
     return (
         <>
             <title>JAMB CBT — Hidayah</title>
-            <PageHeader title="JAMB CBT Simulator" description="Practice mode for JAMB, WAEC, NECO and BECE examinations." />
+            <PageHeader title="Exam & CBT Simulator" description="Practice mode for Cambridge IGCSE, AS & A Level, IB, SAT, IELTS, JAMB, WAEC, NECO and BECE." />
             <Suspense fallback={<div className="py-20 text-center text-slate-500 font-bold animate-pulse uppercase tracking-[0.3em]">Initializing CBT...</div>}>
                 <JambCBT token={token} studentProfile={profile} />
             </Suspense>

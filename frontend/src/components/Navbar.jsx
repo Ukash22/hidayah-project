@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useLocale } from '../context/LocaleContext';
 import NotificationCenter from './NotificationCenter';
+import LocaleSwitcher from './LocaleSwitcher';
 
 const Navbar = () => {
   const [scrolled, setScrolled] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const { user, logout } = useAuth();
+  const { t } = useLocale();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -40,38 +43,40 @@ const Navbar = () => {
             <img src="/logo.png" alt="Hidayah International" className="w-12 h-12 md:w-16 md:h-16 object-contain group-hover:scale-110 transition-transform" />
             <div className="flex flex-col">
               <span className={`font-bold text-lg md:text-xl leading-tight tracking-tighter text-primary`}>HIDAYAH</span>
-              <span className="text-[11px] font-semibold tracking-wide text-secondary uppercase -mt-0.5">International Tutor Platform</span>
+              <span className="text-[11px] font-semibold tracking-wide text-secondary uppercase -mt-0.5">{t('brandSub')}</span>
             </div>
           </Link>
 
           {/* Desktop inline nav */}
-          <div className="hidden md:flex items-center gap-6">
-            <Link to="/" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-primary transition-colors">Home</Link>
-            <Link to="/#about" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-primary transition-colors">About</Link>
-            <Link to="/#tutors" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-primary transition-colors">Tutors</Link>
+          <div className="hidden md:flex items-center gap-5">
+            <Link to="/" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-primary transition-colors">{t('navHome')}</Link>
+            <Link to="/#about" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-primary transition-colors">{t('navAbout')}</Link>
+            <Link to="/#tutors" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-primary transition-colors">{t('navTutors')}</Link>
             {(userRole === 'STUDENT' || userRole === 'ADMIN' || userRole === 'TUTOR') && (
               <>
-                <Link to="/exam-practice" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-primary transition-colors">Exam Practice</Link>
-                <Link to="/ai-hub" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-indigo-600 transition-colors">AI Hub</Link>
+                <Link to="/exam-practice" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-primary transition-colors">{t('navExamPractice')}</Link>
+                <Link to="/ai-hub" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-indigo-600 transition-colors">{t('navAiHub')}</Link>
               </>
             )}
-            <Link to="/tutor/register" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-emerald-600 transition-colors">Teach with Us</Link>
+            <Link to="/tutor/register" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-emerald-600 transition-colors">{t('navTeach')}</Link>
+            <LocaleSwitcher />
             <div className="w-px h-4 bg-slate-200" />
             {user ? (
               <>
                 <NotificationCenter />
-                <Link to={dashboardPath} className="bg-primary text-white px-4 py-2 rounded-xl text-[11px] font-semibold uppercase tracking-wide hover:bg-primary/90 transition-all">My Portal</Link>
+                <Link to={dashboardPath} className="bg-primary text-white px-4 py-2 rounded-xl text-[11px] font-semibold uppercase tracking-wide hover:bg-primary/90 transition-all">{t('navPortal')}</Link>
               </>
             ) : (
               <>
-                <Link to="/login" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-primary transition-colors">Login</Link>
-                <Link to="/register" className="bg-secondary text-white px-4 py-2 rounded-xl text-[11px] font-semibold uppercase tracking-wide hover:shadow-lg hover:shadow-secondary/20 transition-all">Free Trial</Link>
+                <Link to="/login" className="text-[11px] font-bold uppercase tracking-widest text-slate-600 hover:text-primary transition-colors">{t('navLogin')}</Link>
+                <Link to="/register" className="bg-secondary text-white px-4 py-2 rounded-xl text-[11px] font-semibold uppercase tracking-wide hover:shadow-lg hover:shadow-secondary/20 transition-all">{t('navFreeTrial')}</Link>
               </>
             )}
           </div>
 
           {/* Hamburger Button - Mobile only */}
-          <div className="flex md:hidden items-center gap-3">
+          <div className="flex md:hidden items-center gap-2">
+            <LocaleSwitcher compact />
             {user && <NotificationCenter />}
             <button
               onClick={() => setIsOpen(true)}

@@ -1,15 +1,16 @@
 import React from 'react';
- 
 import { motion } from 'framer-motion';
+import { useLocale } from '../context/LocaleContext';
 
 const Curriculum = () => {
+    const { t } = useLocale();
     const courses = [
-        { title: "Quranic Recitation", levels: "Beginner to Advanced", description: "Master Tajweed rules with 1-on-1 focus." },
-        { title: "Arabic Foundation", levels: "Levels 1-4", description: "Comprehensive reading, writing, and speaking." },
-        { title: "Islamic Studies", levels: "All Ages", description: "Fiqh, Hadith, and Islamic History integrated." },
-        { title: "Hifz Program", levels: "Personalized", description: "Memorization with experienced Hafiz tutors." },
-        { title: "Western Sciences & Math", levels: "Primary to High School", description: "STEM-focused curriculum following international academic standards." },
-        { title: "English Language Arts", levels: "All Grades", description: "Comprehensive reading, writing, grammar, and literature mastery." }
+        { title: "Cambridge International", levels: "Primary · Lower Sec · IGCSE · AS & A Level", description: "Full Cambridge Assessment International Education (CAIE) pathway for Mathematics, Sciences, English & Computing." },
+        { title: "International Exam Prep", levels: "IGCSE · IB · SAT · IELTS · TOEFL · GCSE", description: "Targeted exam coaching, past-paper mastery, and CBT simulations for top global university admissions." },
+        { title: "Quranic Recitation & Hifz", levels: "Beginner to Hafiz", description: "Master Tajweed rules and structured memorization with certified 1-on-1 Huffaz tutors." },
+        { title: "Arabic Foundation", levels: "Levels 1-4", description: "Comprehensive reading, writing, grammar (Nahw & Sarf), and conversational Arabic." },
+        { title: "Islamic Studies", levels: "All Ages", description: "Aqeedah, Fiqh, Hadith, Seerah, and Islamic History integrated for global Muslim families." },
+        { title: "National & West African", levels: "WAEC · JAMB · NECO · BECE", description: "Focused academic coaching and CBT practice for Nigerian and regional board examinations." }
     ];
 
     return (
@@ -17,8 +18,8 @@ const Curriculum = () => {
             <div className="container">
                 <div className="flex flex-col md:flex-row gap-12 items-center">
                     <div className="md:w-1/3">
-                        <h2 className="text-4xl text-primary mb-6 leading-tight">Structured <span className="text-secondary">Western & Islamic Curriculum</span> for All</h2>
-                        <p className="text-text-light mb-8"> Our programs are designed by educational experts to ensure progressive academic learning and spiritual growth, following international standards.</p>
+                        <h2 className="text-4xl text-primary mb-6 leading-tight">{t('curriculumHeading')} <span className="text-secondary">{t('curriculumAccent')}</span> {t('curriculumEnd')}</h2>
+                        <p className="text-text-light mb-8">{t('curriculumDesc')}</p>
                         <div className="space-y-4">
                             {["International Certification", "Personalized Pace", "Modern Digital Tools"].map(check => (
                                 <div key={check} className="flex items-center gap-3">

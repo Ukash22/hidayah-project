@@ -12,9 +12,11 @@ User = get_user_model()
 
 def get_rate_by_level(level):
     """Dynamic rate based on student educational level"""
-    if level in ['JAMB', 'WAEC', 'NECO']:
+    if level in ['CAMBRIDGE_IGCSE', 'CAMBRIDGE_ALEVEL', 'IB_DIPLOMA', 'SAT_PREP', 'IELTS_PREP']:
+        return Decimal('3500.00')
+    if level in ['JAMB', 'WAEC', 'NECO', 'CAMBRIDGE_LOWER']:
         return Decimal('2500.00')
-    if level in ['SECONDARY', 'JUNIOR_WAEC']:
+    if level in ['SECONDARY', 'JUNIOR_WAEC', 'CAMBRIDGE_PRIMARY']:
         return Decimal('2000.00')
     return Decimal('1500.00')
 

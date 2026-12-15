@@ -4,6 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Calendar as IconCalendar, Clock as IconClock, Users, ChevronDown, ChevronUp, X, CheckCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast, useConfirm } from '../../context/ToastContext';
+import { useLocale } from '../../context/LocaleContext';
 import { PageHeader } from '../../components/layout';
 import { EmptyState, SkeletonCard, FetchError } from '../../components/ui';
 
@@ -15,6 +16,7 @@ export default function TutorSchedule() {
     const navigate = useNavigate();
     const toast = useToast();
     const confirm = useConfirm();
+    const { formatInTimezone, timezone } = useLocale();
 
     const [schedule, setSchedule] = useState([]);
     const [assignedStudents, setAssignedStudents] = useState([]);
@@ -239,8 +241,8 @@ export default function TutorSchedule() {
                                 <p className="text-[11px] font-semibold text-primary uppercase tracking-wide mb-1">TRIAL CLASS</p>
                                 <h4 className="text-2xl md:text-3xl font-display font-bold text-slate-900 dark:text-slate-100 mb-3">{trial.student_name || trial.first_name}</h4>
                                 <div className="flex flex-wrap gap-3 font-semibold text-[11px] text-slate-500 uppercase bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl w-fit">
-                                    <span className="flex items-center gap-2"><IconCalendar size={12} className="text-primary" /> {trial.scheduled_at ? new Date(trial.scheduled_at).toLocaleDateString() : 'Pending'}</span>
-                                    <span className="flex items-center gap-2"><IconClock size={12} className="text-indigo-600" /> {trial.scheduled_at ? new Date(trial.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Pending'}</span>
+                                    <span className="flex items-center gap-2"><IconCalendar size={12} className="text-primary" /> {trial.scheduled_at ? formatInTimezone(trial.scheduled_at, timezone, { month: 'short', day: 'numeric', year: 'numeric', timeZoneName: undefined }) : 'Pending'}</span>
+                                    <span className="flex items-center gap-2"><IconClock size={12} className="text-indigo-600" /> {trial.scheduled_at ? formatInTimezone(trial.scheduled_at, timezone, { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }) : 'Pending'}</span>
                                     <span className="flex items-center gap-2">📍 {trial.country || 'Global'}</span>
                                     <span className="flex items-center gap-2">📚 {trial.course_interested}</span>
                                 </div>
@@ -278,8 +280,8 @@ export default function TutorSchedule() {
                                 <p className="text-[11px] font-semibold text-primary uppercase tracking-wide mb-1">{session.course_interested || 'REGULAR CLASS'}</p>
                                 <h4 className="text-2xl md:text-3xl font-display font-bold text-slate-900 dark:text-slate-100 mb-3">{session.student_name}</h4>
                                 <div className="flex flex-wrap gap-3 font-semibold text-[11px] text-slate-500 uppercase bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl w-fit">
-                                    <span className="flex items-center gap-2"><IconCalendar size={12} className="text-primary" /> {new Date(session.scheduled_at).toLocaleDateString()}</span>
-                                    <span className="flex items-center gap-2"><IconClock size={12} className="text-indigo-600" /> {new Date(session.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                    <span className="flex items-center gap-2"><IconCalendar size={12} className="text-primary" /> {formatInTimezone(session.scheduled_at, timezone, { month: 'short', day: 'numeric', year: 'numeric', timeZoneName: undefined })}</span>
+                                    <span className="flex items-center gap-2"><IconClock size={12} className="text-indigo-600" /> {formatInTimezone(session.scheduled_at, timezone, { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })}</span>
                                 </div>
                             </div>
                         </div>

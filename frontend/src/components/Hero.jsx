@@ -2,8 +2,10 @@
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { ArrowRight, MonitorCheck } from 'lucide-react';
+import { useLocale } from '../context/LocaleContext';
 
 const Hero = () => {
+    const { t } = useLocale();
     return (
         <section className="relative min-h-screen flex items-center pt-20 overflow-hidden bg-surface">
             {/* Static gradient wash — decoration shouldn't animate (UI-4) */}
@@ -16,23 +18,23 @@ const Hero = () => {
                     transition={{ duration: 0.8 }}
                 >
                     <span className="inline-block py-1 px-4 rounded-full bg-secondary/10 text-secondary font-semibold text-sm mb-6 uppercase tracking-wider">
-                        International Standards of Learning
+                        {t('heroBadge')}
                     </span>
                     <h1 className="text-5xl md:text-7xl mb-6 text-primary">
-                        Global Scholars for <span className="text-secondary">HIDAYAH International</span>
+                        {t('heroTitlePrefix')} <span className="text-secondary">{t('heroTitleAccent')}</span>
                     </h1>
                     <p className="text-lg text-text-light mb-8 max-w-lg font-medium">
-                        Connect with expert tutors globally. Our international platform brings together <span className="font-bold text-primary">Western Academic Excellence</span> and <span className="font-bold text-secondary">Timeless Islamic Wisdom</span> to your home.
+                        {t('heroSubtitle')}
                     </p>
                     <div className="flex flex-col sm:flex-row gap-4 mb-12">
                         <Link to="/#trial-form" className="btn btn-primary px-8 py-4 shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2">
-                            <span>Apply for Free Trial Class</span>
+                            <span>{t('heroCtaTrial')}</span>
                             <ArrowRight size={18} />
                         </Link>
                         <Link to="/exam-practice" className="btn bg-white border border-slate-200 text-primary px-8 py-4 hover:bg-slate-50 flex items-center justify-center gap-2">
                             <MonitorCheck size={18} className="text-secondary" />
-                            <span>HITIS CBT Center</span>
-                            <span className="px-2 py-0.5 bg-secondary/10 text-secondary text-[11px] font-semibold rounded-full uppercase tracking-wide">New</span>
+                            <span>{t('heroCtaCbt')}</span>
+                            <span className="px-2 py-0.5 bg-secondary/10 text-secondary text-[11px] font-semibold rounded-full uppercase tracking-wide">{t('heroNew')}</span>
                         </Link>
                     </div>
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import NotificationCenter from './NotificationCenter';
+import LocaleSwitcher from './LocaleSwitcher';
 
 /**
  * SidebarContent — Extracted as a top-level component to prevent
@@ -73,9 +74,9 @@ const SidebarContent = ({
                 </div>
             </button>
 
-            <div className="flex items-center justify-between px-2 py-1">
+            <div className="flex items-center justify-between gap-2 px-2 py-1">
                 <NotificationCenter />
-                <span className="text-slate-600 text-[11px] font-semibold uppercase tracking-wide">Alerts</span>
+                <LocaleSwitcher compact />
             </div>
             <Link
                 to="/"
@@ -219,6 +220,7 @@ const DashboardLayout = ({
                         >
                             {isDark ? '☀️' : '🌙'}
                         </button>
+                        <LocaleSwitcher compact />
                         <NotificationCenter />
                     </div>
                 </header>

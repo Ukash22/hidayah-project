@@ -3,6 +3,13 @@ import { Eye, EyeOff } from 'lucide-react';
 const LEVELS = [
     { value: 'PRIMARY', label: 'Primary School' },
     { value: 'SECONDARY', label: 'Secondary School' },
+    { value: 'CAMBRIDGE_PRIMARY', label: 'Cambridge Primary' },
+    { value: 'CAMBRIDGE_LOWER', label: 'Cambridge Lower Secondary' },
+    { value: 'CAMBRIDGE_IGCSE', label: 'Cambridge IGCSE' },
+    { value: 'CAMBRIDGE_ALEVEL', label: 'Cambridge AS & A Level' },
+    { value: 'IB_DIPLOMA', label: 'IB Diploma / MYP' },
+    { value: 'SAT_PREP', label: 'SAT / ACT Prep' },
+    { value: 'IELTS_PREP', label: 'IELTS / TOEFL Prep' },
     { value: 'JUNIOR_WAEC', label: 'Junior WAEC' },
     { value: 'JAMB', label: 'JAMB' },
     { value: 'WAEC', label: 'WAEC' },

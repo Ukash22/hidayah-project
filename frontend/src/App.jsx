@@ -47,6 +47,7 @@ const StudentProgress = lazy(() => import('./pages/student/StudentProgress'))
 import { MotionConfig } from 'framer-motion'
 import { AuthProvider } from './context/AuthContext'
 import { ToastProvider } from './context/ToastContext'
+import { LocaleProvider } from './context/LocaleContext'
 import ProtectedRoute from './components/ProtectedRoute'
 import ErrorBoundary from './components/ErrorBoundary'
 
@@ -124,6 +125,7 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
     <AuthProvider>
+      <LocaleProvider>
       <ToastProvider>
       <Router>
         <ScrollToHash />
@@ -285,6 +287,7 @@ function App() {
       </ErrorBoundary>
       </Router>
       </ToastProvider>
+      </LocaleProvider>
     </AuthProvider>
     </MotionConfig>
   )

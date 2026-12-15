@@ -29,13 +29,24 @@ class StudentProfile(models.Model):
                              choices=(('PRIMARY', 'Primary'), ('SECONDARY', 'Secondary'), 
                                       ('JUNIOR_WAEC', 'Junior WAEC (BECE)'),
                                       ('JAMB', 'JAMB'), ('WAEC', 'WAEC'), ('NECO', 'NECO'),
+                                      ('CAMBRIDGE_PRIMARY', 'Cambridge Primary'),
+                                      ('CAMBRIDGE_LOWER', 'Cambridge Lower Secondary'),
+                                      ('CAMBRIDGE_IGCSE', 'Cambridge IGCSE'),
+                                      ('CAMBRIDGE_ALEVEL', 'Cambridge AS & A Level'),
+                                      ('IB_DIPLOMA', 'IB Diploma / MYP'),
+                                      ('SAT_PREP', 'SAT / ACT Prep'),
+                                      ('IELTS_PREP', 'IELTS / TOEFL Prep'),
                                       ('ADULT', 'Adult')))
     
     preferred_mode = models.CharField(max_length=20, default='ONLINE', 
                                       choices=(('ONLINE', 'Online'), ('PHYSICAL', 'Physical')))
                                       
     target_exam_type = models.CharField(max_length=20, null=True, blank=True,
-                                        choices=(('JAMB', 'JAMB'), ('WAEC', 'WAEC'), ('NECO', 'NECO'), ('BECE', 'BECE')))
+                                        choices=(('JAMB', 'JAMB'), ('WAEC', 'WAEC'), ('NECO', 'NECO'), ('BECE', 'BECE'),
+                                                 ('IGCSE', 'Cambridge IGCSE'), ('O_LEVEL', 'Cambridge O Level'),
+                                                 ('A_LEVEL', 'Cambridge AS & A Level'), ('GCSE', 'UK GCSE'),
+                                                 ('IB', 'IB Diploma / MYP'), ('SAT', 'SAT'),
+                                                 ('IELTS', 'IELTS'), ('TOEFL', 'TOEFL')))
     target_exam_year = models.CharField(max_length=10, null=True, blank=True)
     enrolled_courses = models.ManyToManyField('programs.Subject', blank=True, related_name='enrolled_students')
     enrolled_course = models.CharField(max_length=200, default='General Studies', blank=True, null=True)

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import api, { getApiError } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { useLocale } from '../../context/LocaleContext';
 import { PageHeader } from '../../components/layout';
 import { SkeletonCard } from '../../components/ui';
 
@@ -10,6 +11,8 @@ const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'
 export default function TutorProfilePage() {
     const { token } = useAuth();
     const toast = useToast();
+    const { ngnPerUsd, formatPrice } = useLocale();
+    const [rateInputCurrency, setRateInputCurrency] = useState('NGN');
     const [tutorProfile, setTutorProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [updating, setUpdating] = useState(false);
@@ -93,16 +96,50 @@ export default function TutorProfilePage() {
                                 <input type="text" readOnly value={tutorProfile.full_name} className="w-full px-6 py-4 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-bold outline-none cursor-not-allowed" />
                             </div>
                             <div className="space-y-3">
-                                <label className="block text-[11px] font-semibold uppercase tracking-wide text-primary ml-1">Hourly Tuition Rate (₦)</label>
+                                <div className="flex items-center justify-between">
+                                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-primary ml-1">
+                                        Hourly Tuition Rate ({rateInputCurrency === 'USD' ? '$' : '₦'})
+                                    </label>
+                                    <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-[10px] font-bold">
+                                        <button
+                                            type="button"
+                                            onClick={() => setRateInputCurrency('NGN')}
+                                            className={`px-2 py-0.5 ${rateInputCurrency === 'NGN' ? 'bg-emerald-600 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-500'}`}
+                                        >
+                                            ₦ NGN
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setRateInputCurrency('USD')}
+                                            className={`px-2 py-0.5 ${rateInputCurrency === 'USD' ? 'bg-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-500'}`}
+                                        >
+                                            $ USD
+                                        </button>
+                                    </div>
+                                </div>
                                 <div className="relative">
                                     <input
                                         type="number"
-                                        value={tutorProfile.hourly_rate}
-                                        onChange={e => setTutorProfile({ ...tutorProfile, hourly_rate: e.target.value })}
+                                        step={rateInputCurrency === 'USD' ? '0.5' : '100'}
+                                        value={
+                                            rateInputCurrency === 'USD'
+                                                ? Number(((parseFloat(tutorProfile.hourly_rate) || 0) / ngnPerUsd).toFixed(2))
+                                                : tutorProfile.hourly_rate
+                                        }
+                                        onChange={e => {
+                                            const raw = parseFloat(e.target.value) || 0;
+                                            const ngnVal = rateInputCurrency === 'USD' ? Math.round(raw * ngnPerUsd) : raw;
+                                            setTutorProfile({ ...tutorProfile, hourly_rate: ngnVal });
+                                        }}
                                         className="w-full px-6 py-4 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 focus:border-primary/50 outline-none transition-all font-bold text-slate-900 dark:text-slate-100 text-lg shadow-sm"
                                     />
                                     <span className="absolute right-6 top-1/2 -translate-y-1/2 text-slate-500 font-semibold text-[11px] uppercase">Per Hour</span>
                                 </div>
+                                <p className="text-[11px] font-semibold text-slate-500 ml-1">
+                                    🇳🇬 Nigeria: <span className="text-emerald-600 font-bold">{formatPrice(tutorProfile.hourly_rate, 'NGN')}/hr</span>
+                                    {' · '}
+                                    🌍 International: <span className="text-indigo-600 font-bold">{formatPrice(tutorProfile.hourly_rate, 'USD')}/hr</span>
+                                </p>
                             </div>
                         </div>
 

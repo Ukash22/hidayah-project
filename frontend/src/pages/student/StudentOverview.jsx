@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { useLocale } from '../../context/LocaleContext';
 import { PageHeader } from '../../components/layout';
 import { EmptyState, SkeletonCard, FetchError } from '../../components/ui';
 
@@ -21,6 +22,7 @@ export default function StudentOverview() {
     const { user, token } = useAuth();
     const navigate = useNavigate();
     const toast = useToast();
+    const { formatPrice } = useLocale();
 
     const [profile, setProfile] = useState(null);
     const [classes, setClasses] = useState([]);
@@ -507,7 +509,7 @@ export default function StudentOverview() {
                                             <option value="">Select Preferred Tutor</option>
                                             {availableTutors.map(t => (
                                                 <option key={t.user?.id || t.id} value={t.user?.id || t.id || t.user_id}>
-                                                    {t.user?.first_name ? `${t.user.first_name} ${t.user.last_name}` : t.full_name} (₦{t.hourly_rate}/hr)
+                                                    {t.user?.first_name ? `${t.user.first_name} ${t.user.last_name}` : t.full_name} ({formatPrice(t.hourly_rate)}/hr)
                                                 </option>
                                             ))}
                                         </select>

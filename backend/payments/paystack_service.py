@@ -13,8 +13,11 @@ class PaystackService:
     BASE_URL = "https://api.paystack.co"
     
     @staticmethod
-    def initialize_payment(email, amount, reference, metadata=None):
-        print(f"DEBUG: [PaystackService] Init for {email}, Amount: {amount}, Ref: {reference}")
+    def initialize_payment(email, amount, reference, metadata=None, currency="NGN"):
+        currency = (currency or "NGN").upper()
+        if currency not in ("NGN", "USD"):
+            currency = "NGN"
+        print(f"DEBUG: [PaystackService] Init for {email}, Amount: {amount} {currency}, Ref: {reference}")
         """
         Initialize a Paystack payment transaction
         """
@@ -39,12 +42,13 @@ class PaystackService:
             "Content-Type": "application/json"
         }
         
-        # Convert amount to kobo (Paystack uses kobo, not naira)
-        amount_in_kobo = int(Decimal(amount) * 100)
+        # Convert amount to minor unit (kobo for NGN, cents for USD)
+        amount_in_kobo = int(Decimal(str(amount)) * 100)
         
         payload = {
             "email": email,
             "amount": amount_in_kobo,
+            "currency": currency,
             "reference": reference,
             "callback_url": f"{settings.FRONTEND_URL}/payment/callback",
         }
@@ -114,7 +118,8 @@ class PaystackService:
                 return {
                     "success": True,
                     "verified": transaction["status"] == "success",
-                    "amount": Decimal(transaction["amount"]) / 100,  # Convert from kobo to naira
+                    "amount": Decimal(transaction["amount"]) / 100,  # Convert from kobo/cents
+                    "currency": (transaction.get("currency") or "NGN").upper(),
                     "reference": transaction["reference"],
                     "transaction_id": transaction["id"],
                     "paid_at": transaction.get("paid_at"),

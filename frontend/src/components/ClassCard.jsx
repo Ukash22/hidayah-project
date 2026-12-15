@@ -1,11 +1,13 @@
 import { useState, lazy, Suspense, memo } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar as IconCalendar, Clock as IconClock, User as IconUser } from 'lucide-react';
+import { useLocale } from '../context/LocaleContext';
 
 const RescheduleModal = lazy(() => import('./RescheduleModal'));
 
 const ClassCard = memo(function ClassCard({ cls, token, onJoin, onRefetch }) {
     const [showModal, setShowModal] = useState(false);
+    const { formatInTimezone, timezone } = useLocale();
 
     return (
         <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-card-lg p-6 md:p-10 flex flex-col lg:flex-row justify-between items-center gap-10 hover:border-primary/30 transition-all shadow-sm">
@@ -15,8 +17,8 @@ const ClassCard = memo(function ClassCard({ cls, token, onJoin, onRefetch }) {
                     <p className="text-[11px] font-semibold text-primary uppercase tracking-wide mb-1">{cls.type || 'REGULAR COURSE'}</p>
                     <h4 className="text-3xl font-display font-bold text-slate-900 dark:text-slate-100 mb-3">{cls.subject}</h4>
                     <div className="flex flex-wrap gap-4 font-semibold text-[11px] text-slate-500 uppercase bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl w-fit">
-                        <span className="flex items-center gap-2"><IconCalendar size={12} className="text-primary" /> {new Date(cls.scheduled_at).toLocaleDateString()}</span>
-                        <span className="flex items-center gap-2"><IconClock size={12} className="text-indigo-600" /> {new Date(cls.scheduled_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        <span className="flex items-center gap-2"><IconCalendar size={12} className="text-primary" /> {formatInTimezone(cls.scheduled_at, timezone, { month: 'short', day: 'numeric', year: 'numeric', timeZoneName: undefined })}</span>
+                        <span className="flex items-center gap-2"><IconClock size={12} className="text-indigo-600" /> {formatInTimezone(cls.scheduled_at, timezone, { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })}</span>
                         <span className="flex items-center gap-2"><IconUser size={12} className="text-sky-600" /> Tutor: {cls.tutor_name}</span>
                     </div>
                 </div>

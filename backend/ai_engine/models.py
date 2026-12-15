@@ -8,6 +8,14 @@ class AIGeneratedQuestion(models.Model):
         ('JAMB', 'JAMB'),
         ('WAEC', 'WAEC'),
         ('NECO', 'NECO'),
+        ('IGCSE', 'Cambridge IGCSE'),
+        ('O_LEVEL', 'Cambridge O Level'),
+        ('A_LEVEL', 'Cambridge AS & A Level'),
+        ('GCSE', 'UK GCSE'),
+        ('IB', 'IB Diploma / MYP'),
+        ('SAT', 'SAT'),
+        ('IELTS', 'IELTS'),
+        ('TOEFL', 'TOEFL'),
     )
     
     subject = models.ForeignKey('programs.Subject', on_delete=models.CASCADE)

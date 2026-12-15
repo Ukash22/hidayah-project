@@ -4,6 +4,7 @@ import axios from 'axios';
 import api, { asList } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { useLocale } from '../../context/LocaleContext';
 import { PageHeader } from '../../components/layout';
 import { SkeletonCard, FetchError } from '../../components/ui';
 import ClassCard from '../../components/ClassCard';
@@ -13,6 +14,7 @@ export default function StudentClasses() {
     const { token } = useAuth();
     const navigate = useNavigate();
     const toast = useToast();
+    const { formatPrice } = useLocale();
 
     const [classes, setClasses] = useState([]);
     const [profile, setProfile] = useState(null);
@@ -186,7 +188,7 @@ export default function StudentClasses() {
                             <div key={b.id} className="bg-slate-850/80 rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
                                 <div>
                                     <p className="font-bold text-white text-sm">{b.subject}</p>
-                                    <p className="text-xs text-slate-400">with {b.tutor_name || 'Assigned Tutor'} · ₦{parseFloat(b.price || 0).toLocaleString()} / month</p>
+                                    <p className="text-xs text-slate-400">with {b.tutor_name || 'Assigned Tutor'} · {formatPrice(b.price)} / month</p>
                                     <p className="text-[11px] text-emerald-400/90 mt-1 flex items-center gap-1.5">
                                         {b.auto_renew ? (
                                             <>

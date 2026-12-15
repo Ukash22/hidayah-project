@@ -123,10 +123,24 @@ class InitiatePaymentView(APIView):
             )
             metadata = {"user_id": user.id, "type": "WALLET_TOPUP"}
 
+        # Convert to USD for international students if requested (keeping canonical NGN in Payment ledger)
+        currency = (request.data.get('currency') or 'NGN').upper()
+        if currency not in ('NGN', 'USD'):
+            currency = 'NGN'
+        ngn_per_usd = Decimal(str(getattr(settings, 'NGN_PER_USD', 1600)))
+        charge_amount = amount_to_charge
+        if currency == 'USD':
+            charge_amount = (amount_to_charge / ngn_per_usd).quantize(Decimal('0.01'))
+            if charge_amount < Decimal('1.00'):
+                return Response({"error": "Minimum international payment is $1.00 USD"}, status=status.HTTP_400_BAD_REQUEST)
+            metadata["display_currency"] = "USD"
+            metadata["display_amount"] = str(charge_amount)
+            metadata["ngn_amount"] = str(amount_to_charge)
+
         # Initialize Paystack payment
-        logger.debug("Initializing Paystack payment: amount=%s ref=%s", amount_to_charge, ref)
+        logger.debug("Initializing Paystack payment: amount=%s %s (NGN %s) ref=%s", charge_amount, currency, amount_to_charge, ref)
         result = PaystackService.initialize_payment(
-            email=user.email, amount=amount_to_charge, reference=ref, metadata=metadata
+            email=user.email, amount=charge_amount, reference=ref, metadata=metadata, currency=currency
         )
         logger.debug("Paystack init result for ref=%s: success=%s", ref, result.get("success"))
         
@@ -139,7 +153,9 @@ class InitiatePaymentView(APIView):
                 "success": True,
                 "authorization_url": result["authorization_url"],
                 "reference": result["reference"],
-                "amount": float(amount_to_charge)
+                "amount": float(amount_to_charge),
+                "charge_amount": float(charge_amount),
+                "currency": currency,
             })
         else:
             return Response({"error": result.get("message", "Payment initialization failed")}, status=status.HTTP_400_BAD_REQUEST)
@@ -205,8 +221,16 @@ class VerifyPaymentView(APIView):
             if result["verified"]:
                 # Use the unified flow for atomicity and profile updates
                 amount = Decimal(str(result["amount"]))
+                # If payment was settled in USD, resolve canonical NGN ledger amount
+                if (result.get("currency") or "NGN").upper() == "USD":
+                    p = Payment.objects.filter(transaction_id=reference).first()
+                    if p and p.amount:
+                        amount = p.amount
+                    else:
+                        ngn_per_usd = Decimal(str(getattr(settings, 'NGN_PER_USD', 1600)))
+                        amount = (amount * ngn_per_usd).quantize(Decimal('0.01'))
                 # If Paystack returns 0 (mock mode), fallback to payment amount
-                if amount == 0 and getattr(settings, 'PAYSTACK_MOCK_MODE', False):
+                elif amount == 0 and getattr(settings, 'PAYSTACK_MOCK_MODE', False):
                     try:
                         p = Payment.objects.get(transaction_id=reference)
                         amount = p.amount
@@ -515,13 +539,27 @@ class InitiateBookingPaymentView(APIView):
             status='PENDING'
         )
         
+        currency = (request.data.get('currency') or 'NGN').upper()
+        if currency not in ('NGN', 'USD'):
+            currency = 'NGN'
+        ngn_per_usd = Decimal(str(getattr(settings, 'NGN_PER_USD', 1600)))
+        charge_amount = booking.price
+        if currency == 'USD':
+            charge_amount = (Decimal(str(booking.price)) / ngn_per_usd).quantize(Decimal('0.01'))
+            if charge_amount < Decimal('1.00'):
+                charge_amount = Decimal('1.00')
+
         result = PaystackService.initialize_payment(
             email=request.user.email,
-            amount=booking.price,
+            amount=charge_amount,
             reference=ref,
+            currency=currency,
             metadata={
                 "booking_id": booking.id,
-                "type": "CLASS_BOOKING"
+                "type": "CLASS_BOOKING",
+                "display_currency": currency,
+                "display_amount": str(charge_amount),
+                "ngn_amount": str(booking.price),
             }
         )
 
