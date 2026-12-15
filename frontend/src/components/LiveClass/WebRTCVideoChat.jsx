@@ -661,6 +661,8 @@ const WebRTCVideoChat = ({
 }) => {
     // isCallEnded = user explicitly clicked Leave; distinct from panel being hidden
     const [isCallEnded, setIsCallEnded] = useState(false);
+    const isCallEndedRef = useRef(false);
+    useEffect(() => { isCallEndedRef.current = isCallEnded; }, [isCallEnded]);
     const { user } = useAuth();
     
     // Media State
@@ -1119,7 +1121,7 @@ const WebRTCVideoChat = ({
     // Heartbeat & Peer discovery: start immediately when WebSocket opens (don't wait for slow camera init).
     // Uses fast exponential backoff (1s -> 2s -> 4s -> 8s) so two parties connect in ~1s instead of 10s+.
     useEffect(() => {
-        if (readyState !== ReadyState.OPEN) return;
+        if (readyState !== ReadyState.OPEN || isCallEnded) return;
 
         let cancelled = false;
         let retryTimeout = null;
@@ -1159,7 +1161,7 @@ const WebRTCVideoChat = ({
             if (retryTimeout) clearTimeout(retryTimeout);
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [readyState]);
+    }, [readyState, isCallEnded]);
 
     // ── Core signaling logic
     const processSignal = useCallback(async (data) => {
@@ -1168,6 +1170,7 @@ const WebRTCVideoChat = ({
         // Ignore our own messages
         if (String(peerId) === String(myIdRef.current)) return;
         if (type === 'pong' || type === 'ping') return;
+        if (isCallEndedRef.current && type !== 'chat' && type !== 'raise_hand') return;
 
         const _myId = myIdRef.current;
         const _myName = myNameRef.current;
@@ -1888,6 +1891,19 @@ const WebRTCVideoChat = ({
 
     // Call-ended screen — shown when user clicks "Leave"
     const handleLeaveCall = () => {
+        isCallEndedRef.current = true;
+        if (isScreenSharingRef.current || screenStreamRef.current) {
+            screenStreamRef.current?.getTracks().forEach(t => t.stop());
+            screenStreamRef.current = null;
+            isScreenSharingRef.current = false;
+            setIsScreenSharing(false);
+            sendMessageRef.current?.(JSON.stringify({
+                type: 'screen_share_status',
+                peerId: myIdRef.current,
+                name: myNameRef.current,
+                isSharing: false
+            }));
+        }
         sendMessageRef.current?.(JSON.stringify({
             type: 'peer_leave',
             peerId: myIdRef.current,
@@ -1896,19 +1912,35 @@ const WebRTCVideoChat = ({
         Object.values(iceRestartTimers.current).forEach(t => clearTimeout(t));
         iceRestartTimers.current = {};
         iceRestartAttempts.current = {};
+        iceCandidateQueue.current = {};
+        pendingSignals.current = [];
+        remoteVideoRefs.current = {};
         // Stop all local media tracks
         if (localStreamRef.current) {
             localStreamRef.current.getTracks().forEach(track => track.stop());
             localStreamRef.current = null;
         }
         // Close all peer connections
-        Object.values(peerConnections.current).forEach(pc => pc.close());
+        Object.values(peerConnections.current).forEach(pc => {
+            try { pc.close(); } catch (_e) { /* ignore close error */ }
+        });
         peerConnections.current = {};
         setRemoteStreams({});
+        setRemoteScreenSharer(null);
+        setSpeakingPeers({});
+        setActiveSpeakerId(null);
+        setPinnedPeerId(null);
         setLocalStream(null);
         setIsCallEnded(true);
         // Notify parent (e.g. switch mobile view back to whiteboard)
         setIsVideoOpen(false);
+    };
+
+    const handleRejoinCall = () => {
+        isCallEndedRef.current = false;
+        setIsCallEnded(false);
+        setIsVideoOpen(true);
+        retryMediaRef.current?.();
     };
 
     if (isCallEnded) {
@@ -1922,7 +1954,7 @@ const WebRTCVideoChat = ({
                     <p className="text-slate-500 text-xs uppercase tracking-wide">The whiteboard session is still active</p>
                 </div>
                 <button
-                    onClick={() => { setIsCallEnded(false); setIsVideoOpen(true); }}
+                    onClick={handleRejoinCall}
                     className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-widest rounded-xl transition-all shadow-lg shadow-emerald-600/20"
                 >
                     Rejoin Call
