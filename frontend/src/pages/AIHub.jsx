@@ -1,16 +1,29 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Bot, BookMarked, Trash2, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import api, { getApiError } from '../services/api';
+import api, { asList, getApiError } from '../services/api';
 import { PageHeader } from '../components/layout';
 import { useToast } from '../context/ToastContext';
+import { useLocale } from '../context/LocaleContext';
+
+const EXAM_OPTIONS = [
+    { value: 'JAMB', label: 'JAMB' },
+    { value: 'WAEC', label: 'WAEC' },
+    { value: 'NECO', label: 'NECO' },
+    { value: 'IGCSE', label: 'Cambridge IGCSE' },
+    { value: 'A_LEVEL', label: 'Cambridge A-Level' },
+    { value: 'IB', label: 'IB Diploma' },
+    { value: 'SAT', label: 'SAT' },
+    { value: 'IELTS', label: 'IELTS' },
+];
 
 const AIHub = () => {
     const navigate = useNavigate();
     const toast = useToast();
+    const { formatPrice } = useLocale();
 
     const [subjects, setSubjects] = useState([]);
-    const [selection, setSelection] = useState({ subject_id: '', exam_type: 'JAMB', year_range: '2010-2023' });
+    const [selection, setSelection] = useState({ subject_id: '', exam_type: 'JAMB', year_range: '2020-2025', num_questions: 10, topic: '' });
     const [generated, setGenerated] = useState(null);
     const [loading, setLoading] = useState(false);
     const [profile, setProfile] = useState(null);
@@ -35,12 +48,18 @@ const AIHub = () => {
     useEffect(() => {
         const fetchState = async () => {
             try {
-                const [subjRes, profRes] = await Promise.all([
+                const [subjRes, profRes] = await Promise.allSettled([
                     api.get(`/api/programs/subjects/`),
                     api.get(`/api/students/me/`)
                 ]);
-                setSubjects(subjRes.data);
-                setProfile(profRes.data);
+                if (subjRes.status === 'fulfilled') {
+                    setSubjects(asList(subjRes.value.data));
+                } else {
+                    toast.error('Failed to load subjects.');
+                }
+                if (profRes.status === 'fulfilled') {
+                    setProfile(profRes.value.data);
+                }
             } catch (err) {
                 console.error('Failed to load AI Hub state', err);
             } finally {
@@ -49,9 +68,13 @@ const AIHub = () => {
         };
         fetchState();
         fetchSets();
-    }, [fetchSets]);
+    }, [fetchSets, toast]);
 
     const handleGenerate = async () => {
+        if (!selection.subject_id) {
+            toast.error('Please select a subject first.');
+            return;
+        }
         setLoading(true);
         setGenerated(null);
         setUserAnswers({});
@@ -60,10 +83,16 @@ const AIHub = () => {
         setReviewSet(null);
         try {
             const res = await api.post(`/api/ai/questions/generate/`, selection);
-            setGenerated(res.data.questions);
-            setView('generate');
+            const list = res.data?.questions || [];
+            if (list.length === 0) {
+                toast.error('No questions were returned. Please try again.');
+            } else {
+                setGenerated(list);
+                setView('generate');
+                toast.success(`Generated ${list.length} ${selection.exam_type} questions.`);
+            }
         } catch (err) {
-            console.error(err);
+            toast.error(getApiError(err, 'Failed to generate questions. Please try again.'));
         } finally {
             setLoading(false);
         }
@@ -135,7 +164,7 @@ const AIHub = () => {
                         </div>
                         <h3 className="text-2xl font-bold text-slate-900 mb-3">AI Hub Restricted</h3>
                         <p className="text-slate-500 mb-8 leading-relaxed">
-                            A minimum wallet balance of ₦1,000 is required to unlock the AI Question Generator and personalised practice sessions.
+                            A minimum wallet balance of {formatPrice(1000)} is required to unlock the AI Question Generator and personalised practice sessions.
                         </p>
                         <div className="flex flex-col sm:flex-row gap-3 justify-center">
                             <button
@@ -230,6 +259,12 @@ const AIHub = () => {
                                                 );
                                             })}
                                         </div>
+                                        {isSubmitted && showAnswers && q.explanation && (
+                                            <div className="mt-4 p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/50 text-xs text-slate-700 dark:text-slate-300">
+                                                <span className="font-bold text-indigo-600 dark:text-indigo-400">Explanation: </span>
+                                                {q.explanation}
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
                             </div>
@@ -264,20 +299,43 @@ const AIHub = () => {
                             </div>
                             <div>
                                 <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 block mb-2">Exam Category</label>
-                                <div className="flex gap-2">
-                                    {['JAMB', 'WAEC', 'NECO'].map(type => (
+                                <div className="grid grid-cols-2 gap-2">
+                                    {EXAM_OPTIONS.map(type => (
                                         <button
-                                            key={type}
-                                            onClick={() => setSelection({ ...selection, exam_type: type })}
-                                            className={`flex-1 py-2.5 rounded-xl border-2 transition-all font-bold text-xs ${
-                                                selection.exam_type === type
+                                            key={type.value}
+                                            type="button"
+                                            onClick={() => setSelection({ ...selection, exam_type: type.value })}
+                                            className={`py-2 px-2.5 rounded-xl border-2 transition-all font-bold text-[11px] ${
+                                                selection.exam_type === type.value
                                                     ? 'border-amber-400 bg-amber-50 text-amber-700'
                                                     : 'border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400 hover:border-slate-200'
                                             }`}
                                         >
-                                            {type}
+                                            {type.label}
                                         </button>
                                     ))}
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 block mb-1.5">Questions</label>
+                                    <select
+                                        className="w-full bg-slate-50 dark:bg-slate-800 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-200 text-xs outline-none focus:border-indigo-400"
+                                        value={selection.num_questions}
+                                        onChange={(e) => setSelection({ ...selection, num_questions: Number(e.target.value) })}
+                                    >
+                                        {[5, 10, 15, 20].map(n => <option key={n} value={n}>{n} Questions</option>)}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 block mb-1.5">Topic (optional)</label>
+                                    <input
+                                        type="text"
+                                        placeholder="e.g. Algebra"
+                                        className="w-full bg-slate-50 dark:bg-slate-800 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700 font-medium text-slate-800 dark:text-slate-200 text-xs outline-none focus:border-indigo-400"
+                                        value={selection.topic}
+                                        onChange={(e) => setSelection({ ...selection, topic: e.target.value })}
+                                    />
                                 </div>
                             </div>
                             <button
@@ -369,6 +427,12 @@ const AIHub = () => {
                                                 );
                                             })}
                                         </div>
+                                        {isSubmitted && showAnswers && q.explanation && (
+                                            <div className="mt-4 p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/50 text-xs text-slate-700 dark:text-slate-300">
+                                                <span className="font-bold text-indigo-600 dark:text-indigo-400">Explanation: </span>
+                                                {q.explanation}
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
 

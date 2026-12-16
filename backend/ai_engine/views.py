@@ -33,14 +33,16 @@ class AIQuestionViewSet(viewsets.ViewSet):
                 
         subject_id = request.data.get('subject_id')
         exam_type = request.data.get('exam_type')
-        year_range = request.data.get('year_range')
+        year_range = request.data.get('year_range') or '2020-2025'
+        num_questions = request.data.get('num_questions', 10)
+        topic = (request.data.get('topic') or '').strip()
         
-        if not all([subject_id, exam_type, year_range]):
-            return Response({'error': 'Missing required fields'}, status=status.HTTP_400_BAD_REQUEST)
+        if not all([subject_id, exam_type]):
+            return Response({'error': 'Please select a subject and exam type.'}, status=status.HTTP_400_BAD_REQUEST)
             
         try:
             subject = Subject.objects.get(id=subject_id)
-            questions = generate_ai_questions(subject.name, exam_type, year_range)
+            questions = generate_ai_questions(subject.name, exam_type, year_range, num_questions=num_questions, topic=topic)
             
             # Optionally store it
             ai_record = AIGeneratedQuestion.objects.create(
