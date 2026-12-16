@@ -42,7 +42,24 @@ class AIQuestionViewSet(viewsets.ViewSet):
             
         try:
             subject = Subject.objects.get(id=subject_id)
-            questions = generate_ai_questions(subject.name, exam_type, year_range, num_questions=num_questions, topic=topic)
+            recent_records = AIGeneratedQuestion.objects.filter(
+                subject=subject, exam_type=exam_type, year_range=year_range
+            ).order_by('-created_at')[:3]
+            exclude_texts = []
+            for rec in recent_records:
+                if isinstance(rec.content, list):
+                    for item in rec.content:
+                        if isinstance(item, dict) and item.get('text'):
+                            exclude_texts.append(item['text'])
+
+            questions = generate_ai_questions(
+                subject.name,
+                exam_type,
+                year_range,
+                num_questions=num_questions,
+                topic=topic,
+                exclude_texts=exclude_texts,
+            )
             
             # Optionally store it
             ai_record = AIGeneratedQuestion.objects.create(

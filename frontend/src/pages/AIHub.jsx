@@ -23,7 +23,7 @@ const AIHub = () => {
     const { formatPrice } = useLocale();
 
     const [subjects, setSubjects] = useState([]);
-    const [selection, setSelection] = useState({ subject_id: '', exam_type: 'JAMB', year_range: '2020-2025', num_questions: 10, topic: '' });
+    const [selection, setSelection] = useState({ subject_id: '', exam_type: 'JAMB', year_range: '2024', num_questions: 10, topic: '' });
     const [generated, setGenerated] = useState(null);
     const [loading, setLoading] = useState(false);
     const [profile, setProfile] = useState(null);
@@ -318,6 +318,18 @@ const AIHub = () => {
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
+                                    <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 block mb-1.5">Exam Year</label>
+                                    <select
+                                        className="w-full bg-slate-50 dark:bg-slate-800 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-200 text-xs outline-none focus:border-indigo-400"
+                                        value={selection.year_range}
+                                        onChange={(e) => setSelection({ ...selection, year_range: e.target.value })}
+                                    >
+                                        {['2025', '2024', '2023', '2022', '2021', '2020', '2019', '2018', '2017', '2016', '2015', '2020-2025', '2015-2020'].map(yr => (
+                                            <option key={yr} value={yr}>{yr}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
                                     <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 block mb-1.5">Questions</label>
                                     <select
                                         className="w-full bg-slate-50 dark:bg-slate-800 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-200 text-xs outline-none focus:border-indigo-400"
@@ -327,16 +339,16 @@ const AIHub = () => {
                                         {[5, 10, 15, 20].map(n => <option key={n} value={n}>{n} Questions</option>)}
                                     </select>
                                 </div>
-                                <div>
-                                    <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 block mb-1.5">Topic (optional)</label>
-                                    <input
-                                        type="text"
-                                        placeholder="e.g. Algebra"
-                                        className="w-full bg-slate-50 dark:bg-slate-800 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700 font-medium text-slate-800 dark:text-slate-200 text-xs outline-none focus:border-indigo-400"
-                                        value={selection.topic}
-                                        onChange={(e) => setSelection({ ...selection, topic: e.target.value })}
-                                    />
-                                </div>
+                            </div>
+                            <div>
+                                <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 block mb-1.5">Topic (optional)</label>
+                                <input
+                                    type="text"
+                                    placeholder="e.g. Quadratic Equations, Tajweed, Organic Chemistry"
+                                    className="w-full bg-slate-50 dark:bg-slate-800 rounded-xl p-2.5 border border-slate-200 dark:border-slate-700 font-medium text-slate-800 dark:text-slate-200 text-xs outline-none focus:border-indigo-400"
+                                    value={selection.topic}
+                                    onChange={(e) => setSelection({ ...selection, topic: e.target.value })}
+                                />
                             </div>
                             <button
                                 onClick={handleGenerate}
@@ -382,6 +394,19 @@ const AIHub = () => {
                     <div className="md:col-span-2">
                         {generated ? (
                             <div className="space-y-6">
+                                <div className="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/50 rounded-2xl px-4 py-3">
+                                    <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                                        {subjects.find(s => String(s.id) === String(selection.subject_id))?.name} · {selection.exam_type} ({selection.year_range})
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={handleGenerate}
+                                        disabled={loading}
+                                        className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-700 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold hover:bg-indigo-50 transition-all"
+                                    >
+                                        🔄 Generate New Questions
+                                    </button>
+                                </div>
                                 {generated.map((q, idx) => (
                                     <div
                                         key={idx}

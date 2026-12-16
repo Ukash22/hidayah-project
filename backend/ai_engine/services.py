@@ -79,21 +79,96 @@ def _normalize_questions(questions):
     return normalized
 
 
-def generate_ai_questions(subject_name, exam_type, year_range, num_questions=10, topic=""):
+def _build_dynamic_fallback_questions(subject_name, exam_type, year_range, num_questions, topic="", exclude_texts=None):
+    """Generate fresh, non-constant fallback questions with randomized numbers/topics when AI keys are unavailable."""
+    exclude_set = {str(t).strip().lower() for t in (exclude_texts or []) if t}
+    subj_lower = str(subject_name or "").lower()
+    yr = str(year_range or "2024")
+    ex = str(exam_type or "EXAM")
+    dynamic = []
+
+    if "math" in subj_lower:
+        for _ in range(8):
+            a = random.randint(2, 9)
+            b = random.randint(1, 15)
+            x_ans = random.randint(2, 12)
+            rhs = a * x_ans + b
+            opts = [str(x_ans), str(x_ans + 2), str(max(1, x_ans - 1)), str(x_ans + 4)]
+            random.shuffle(opts)
+            ans_letter = ["A", "B", "C", "D"][opts.index(str(x_ans))]
+            dynamic.append({
+                "text": f"[{ex} {yr}] Solve for x: {a}x + {b} = {rhs}.",
+                "options": opts,
+                "answer": ans_letter,
+                "explanation": f"Subtract {b} to get {a}x = {rhs - b}, then divide by {a} so x = {x_ans}.",
+            })
+            c1 = random.randint(2, 6)
+            c2 = random.randint(1, 9)
+            grad = c1
+            opts_g = [str(grad), str(c2), str(-grad), str(grad + c2)]
+            random.shuffle(opts_g)
+            ans_g = ["A", "B", "C", "D"][opts_g.index(str(grad))]
+            dynamic.append({
+                "text": f"[{ex} {yr}] Find the gradient of the straight line y = {c1}x + {c2}.",
+                "options": opts_g,
+                "answer": ans_g,
+                "explanation": f"In y = mx + c, the coefficient of x is the gradient m = {grad}.",
+            })
+    elif "phys" in subj_lower:
+        for _ in range(6):
+            m = random.randint(2, 10)
+            v = random.randint(2, 8)
+            ke = int(0.5 * m * v * v) if (m * v * v) % 2 == 0 else round(0.5 * m * v * v, 1)
+            opts = [f"{ke} J", f"{m * v} J", f"{ke + 4} J", f"{max(1, ke - 3)} J"]
+            random.shuffle(opts)
+            ans_letter = ["A", "B", "C", "D"][opts.index(f"{ke} J")]
+            dynamic.append({
+                "text": f"[{ex} {yr}] Calculate the kinetic energy of a {m} kg object moving at {v} m/s.",
+                "options": opts,
+                "answer": ans_letter,
+                "explanation": f"KE = 1/2 × m × v^2 = 0.5 × {m} × {v}^2 = {ke} J.",
+            })
+            i_cur = random.randint(2, 9)
+            r_res = random.randint(2, 12)
+            volts = i_cur * r_res
+            opts_v = [f"{volts} V", f"{i_cur + r_res} V", f"{volts + 5} V", f"{max(1, volts - 4)} V"]
+            random.shuffle(opts_v)
+            ans_v = ["A", "B", "C", "D"][opts_v.index(f"{volts} V")]
+            dynamic.append({
+                "text": f"[{ex} {yr}] A current of {i_cur} A flows through a {r_res} Ω resistor. Find the potential difference.",
+                "options": opts_v,
+                "answer": ans_v,
+                "explanation": f"By Ohm's law, V = I × R = {i_cur} × {r_res} = {volts} V.",
+            })
+
+    random.shuffle(dynamic)
+    filtered = [q for q in dynamic if q["text"].strip().lower() not in exclude_set]
+    return filtered[:num_questions]
+
+
+def generate_ai_questions(subject_name, exam_type, year_range, num_questions=10, topic="", exclude_texts=None):
     """
-    Generate multiple-choice questions using OpenAI, Google Gemini, or Groq,
-    falling back to a curated subject question bank if no AI key is configured.
+    Generate year-specific, non-repeating multiple-choice questions using OpenAI, Google Gemini,
+    or Groq, falling back to a dynamic + curated bank when no AI key is configured.
     """
     num_questions = max(5, min(int(num_questions or 10), 20))
     exam_desc = EXAM_DESCRIPTIONS.get(str(exam_type or "").upper(), exam_type or "Academic")
+    yr_label = str(year_range or "2024").strip()
     topic_clause = f" Focus specifically on the topic: '{topic}'." if topic else ""
+    nonce = random.randint(10000, 99999)
+    exclude_list = [str(t).strip() for t in (exclude_texts or []) if t][:15]
+    avoid_clause = (
+        f" Do NOT repeat or paraphrase any of these previously asked questions: {json.dumps(exclude_list)}."
+        if exclude_list else ""
+    )
 
     prompt = (
-        f"You are an expert examiner for {exam_desc}. "
-        f"Generate {num_questions} authentic, high-quality multiple-choice questions for the subject '{subject_name}' "
-        f"(modeled after {exam_type} standards, {year_range}).{topic_clause} "
-        f"Each question must have exactly 4 distinct options and 1 unambiguous correct answer ('A', 'B', 'C', or 'D'), "
-        f"plus a concise 1-sentence explanation. "
+        f"You are an official chief examiner for {exam_desc}. "
+        f"Generate {num_questions} authentic, varied multiple-choice questions for '{subject_name}' "
+        f"specifically matching the {yr_label} {exam_type} examination syllabus, difficulty, and paper style "
+        f"(Session variation #{nonce}).{topic_clause}{avoid_clause} "
+        f"Each question must be unique, clearly phrased, have exactly 4 distinct options and 1 unambiguous correct answer ('A', 'B', 'C', or 'D'), "
+        f"plus a concise 1-sentence explanation referencing {exam_type} {yr_label}. "
         f"Output ONLY a valid JSON array with no markdown or extra text: "
         f'[{{"text": "...", "options": ["...", "...", "...", "..."], "answer": "B", "explanation": "..."}}].'
     )
@@ -109,7 +184,7 @@ def generate_ai_questions(subject_name, exam_type, year_range, num_questions=10,
                     {"role": "system", "content": "You are an expert exam question setter. Output valid JSON array only."},
                     {"role": "user", "content": prompt},
                 ],
-                temperature=0.7,
+                temperature=0.95,
                 timeout=30,
             )
             parsed = _extract_json_array(response.choices[0].message.content)
@@ -172,7 +247,10 @@ def generate_ai_questions(subject_name, exam_type, year_range, num_questions=10,
         except Exception as e:
             logger.warning("Groq AI question generation failed: %s", e)
 
-    # 4. Curated multi-subject fallback bank
+    # 4. Dynamic + curated multi-subject fallback bank (never constant)
+    dynamic_qs = _build_dynamic_fallback_questions(
+        subject_name, exam_type, yr_label, num_questions, topic=topic, exclude_texts=exclude_texts
+    )
     subjects_map = {
         "Mathematics": [
             {"text": "Find the value of x if log10(x) = 2.", "options": ["10", "100", "2", "1"], "answer": "B", "explanation": "log10(x) = 2 means x = 10^2 = 100."},
@@ -246,10 +324,14 @@ def generate_ai_questions(subject_name, exam_type, year_range, num_questions=10,
         # Combine general academic questions if subject isn't in the static map
         matched_bank = list(subjects_map["Mathematics"][:3] + subjects_map["English"][:3] + subjects_map["Physics"][:2])
 
-    random.shuffle(matched_bank)
-    questions = matched_bank[:num_questions]
+    exclude_set = {str(t).strip().lower() for t in (exclude_texts or []) if t}
+    fresh_static = [q for q in matched_bank if q["text"].strip().lower() not in exclude_set]
+    pool = dynamic_qs + (fresh_static if fresh_static else matched_bank)
+    random.shuffle(pool)
+    questions = pool[:num_questions]
     for idx, q in enumerate(questions):
         q = dict(q)
         q["id"] = idx + 1
+        q["year"] = yr_label
         questions[idx] = q
     return questions
