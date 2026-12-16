@@ -23,52 +23,52 @@ const ExperienceFields = ({ formData, handleChange, handleFileChange, files, Fil
         <div className="space-y-8">
             <div className="grid md:grid-cols-3 gap-6">
                 <div className="space-y-2">
-                    <label htmlFor="tutor-experienceYears" className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 ml-1">Experience (Years) *</label>
+                    <label htmlFor="tutor-experienceYears" className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 ml-1">Experience (Years) *</label>
                     <div className="relative">
-                        <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600" size={18} />
-                        <input id="tutor-experienceYears" type="number" name="experienceYears" required value={formData.experienceYears} onChange={handleChange} className="w-full bg-black/40 border border-white/15 rounded-2xl p-4 pl-12 text-white font-bold outline-none focus:border-violet-500/30 transition-all font-display" />
+                        <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                        <input id="tutor-experienceYears" type="number" name="experienceYears" required value={formData.experienceYears} onChange={handleChange} className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 pl-12 text-slate-900 font-bold outline-none focus:border-primary/40 focus:bg-white transition-all font-display" />
                     </div>
                 </div>
                 <div className="space-y-2">
-                    <label htmlFor="tutor-languages" className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 ml-1">Languages Spoken *</label>
+                    <label htmlFor="tutor-languages" className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 ml-1">Languages Spoken *</label>
                     <div className="relative">
-                        <Languages className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600" size={18} />
-                        <input id="tutor-languages" type="text" name="languages" required placeholder="English, Arabic..." value={formData.languages} onChange={handleChange} className="w-full bg-black/40 border border-white/15 rounded-2xl p-4 pl-12 text-white font-bold outline-none focus:border-violet-500/30 transition-all font-display" />
+                        <Languages className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                        <input id="tutor-languages" type="text" name="languages" required placeholder="English, Arabic..." value={formData.languages} onChange={handleChange} className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 pl-12 text-slate-900 font-bold outline-none focus:border-primary/40 focus:bg-white transition-all font-display" />
                     </div>
                 </div>
                 <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                        <label htmlFor="tutor-hourlyRate" className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 ml-1">
+                        <label htmlFor="tutor-hourlyRate" className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 ml-1">
                             Desired Hourly Rate ({rateCurrency === 'USD' ? '$' : '₦'}) *
                         </label>
-                        <div className="flex rounded-lg border border-white/15 overflow-hidden text-[10px] font-bold">
+                        <div className="flex rounded-lg border border-slate-200 overflow-hidden text-[10px] font-bold">
                             <button
                                 type="button"
                                 onClick={() => setRateCurrency('NGN')}
-                                className={`px-2 py-0.5 ${rateCurrency === 'NGN' ? 'bg-emerald-600 text-white' : 'bg-black/40 text-slate-400'}`}
+                                className={`px-2 py-0.5 ${rateCurrency === 'NGN' ? 'bg-primary text-white' : 'bg-slate-100 text-slate-600'}`}
                             >
                                 ₦ NGN
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setRateCurrency('USD')}
-                                className={`px-2 py-0.5 ${rateCurrency === 'USD' ? 'bg-indigo-600 text-white' : 'bg-black/40 text-slate-400'}`}
+                                className={`px-2 py-0.5 ${rateCurrency === 'USD' ? 'bg-secondary text-white' : 'bg-slate-100 text-slate-600'}`}
                             >
                                 $ USD
                             </button>
                         </div>
                     </div>
                     <div className="relative">
-                        <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600" size={18} />
-                        <input id="tutor-hourlyRate" type="number" step={rateCurrency === 'USD' ? '0.5' : '100'} name="hourlyRate" required value={displayRate} onChange={onRateChange} className="w-full bg-black/40 border border-white/15 rounded-2xl p-4 pl-12 text-white font-bold outline-none focus:border-violet-500/30 transition-all font-display" />
+                        <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                        <input id="tutor-hourlyRate" type="number" step={rateCurrency === 'USD' ? '0.5' : '100'} name="hourlyRate" required value={displayRate} onChange={onRateChange} className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 pl-12 text-slate-900 font-bold outline-none focus:border-primary/40 focus:bg-white transition-all font-display" />
                     </div>
-                    <p className="text-[10px] font-semibold text-slate-400 ml-1">
-                        🇳🇬 {formatPrice(formData.hourlyRate, 'NGN')}/hr · 🌍 {formatPrice(formData.hourlyRate, 'USD')}/hr
+                    <p className="text-[11px] font-semibold text-slate-500 ml-1">
+                        Nigeria: {formatPrice(formData.hourlyRate, 'NGN')}/hr · International: {formatPrice(formData.hourlyRate, 'USD')}/hr
                     </p>
                 </div>
             </div>
             
-            <div className="grid md:grid-cols-2 gap-6 p-6 rounded-card bg-black/20 border border-white/5">
+            <div className="grid md:grid-cols-2 gap-6 p-6 rounded-card bg-slate-50 border border-slate-200">
                 <FileUploadBox
                     name="cv"
                     accept=".pdf,.doc,.docx"

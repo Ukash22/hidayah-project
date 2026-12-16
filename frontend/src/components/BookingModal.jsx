@@ -178,15 +178,15 @@ export default function BookingModal({
                 animate={{ scale: 1, opacity: 1, y: 0 }}
                 exit={{ scale: 0.95, opacity: 0, y: 12 }}
                 transition={{ duration: 0.2 }}
-                className="relative w-full max-w-xl bg-slate-900 rounded-2xl shadow-2xl flex flex-col max-h-[90vh]"
+                className="relative w-full max-w-xl bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] text-slate-900"
                 onClick={e => e.stopPropagation()}
             >
                 {/* Header */}
-                <div className="flex items-start justify-between gap-4 p-6 border-b border-white/5">
+                <div className="flex items-start justify-between gap-4 p-6 border-b border-slate-100">
                     <div>
-                        <h3 className="text-lg font-bold text-white leading-tight">{tutor.full_name}</h3>
-                        <p className="text-sm text-slate-400 mt-0.5">
-                            {formatPrice(tutor.hourly_rate)}/hr · <span className="text-xs text-slate-500">{timezone}</span>
+                        <h3 className="text-lg font-bold text-primary leading-tight">{tutor.full_name}</h3>
+                        <p className="text-sm text-slate-500 mt-0.5">
+                            {formatPrice(tutor.hourly_rate)}/hr · <span className="text-xs text-slate-400">{timezone}</span>
                             {tutor.subjects_to_teach && (
                                 <> · {tutor.subjects_to_teach.split(',')[0]?.trim()}</>
                             )}
@@ -195,7 +195,7 @@ export default function BookingModal({
                     <button
                         onClick={onClose}
                         aria-label="Close booking form"
-                        className="w-9 h-9 flex-shrink-0 bg-white/10 hover:bg-white/20 rounded-xl flex items-center justify-center text-slate-400 hover:text-white transition-all"
+                        className="w-9 h-9 flex-shrink-0 bg-slate-100 hover:bg-slate-200 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-900 transition-all"
                     >
                         <X size={16} />
                     </button>
