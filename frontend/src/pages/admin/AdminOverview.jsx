@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Video } from 'lucide-react';
+import { Video, Users, FileText, GraduationCap, AlertTriangle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api, { asList } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -10,16 +10,18 @@ import {
 } from 'recharts';
 import { SkeletonCard } from '../../components/ui';
 
-function StatCard({ icon, label, value, sub, alert: isAlert }) {
+function StatCard({ icon: Icon, label, value, sub, alert: isAlert }) {
     return (
-        <div className={`bg-white dark:bg-slate-900 border p-6 rounded-card-lg shadow-sm hover:shadow-md transition-shadow flex flex-col gap-1 ${isAlert ? 'border-amber-200' : 'border-slate-100 dark:border-slate-800'}`}>
+        <div className={`bg-white dark:bg-slate-900 border p-5 sm:p-6 rounded-card-lg shadow-sm hover:shadow-md transition-shadow flex flex-col gap-1.5 ${isAlert ? 'border-amber-300 dark:border-amber-600' : 'border-slate-200 dark:border-slate-800'}`}>
             <div className="flex items-center justify-between mb-2">
-                <span className="text-2xl">{icon}</span>
-                {isAlert && <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />}
+                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center ${isAlert ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-primary/10 text-primary'}`}>
+                    {Icon ? <Icon size={22} /> : null}
+                </div>
+                {isAlert && <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />}
             </div>
-            <div className="text-3xl font-bold text-slate-800 dark:text-slate-200">{value}</div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">{label}</div>
-            <div className="text-[11px] text-slate-300 font-semibold uppercase tracking-tighter">{sub}</div>
+            <div className="text-3xl font-bold text-slate-900 dark:text-white">{value}</div>
+            <div className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wide">{label}</div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wide">{sub}</div>
         </div>
     );
 }
@@ -123,7 +125,7 @@ export default function AdminOverview() {
             {error && (
                 <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-xl flex items-center justify-between shadow-sm mb-6">
                     <div className="flex items-center gap-3">
-                        <span className="text-xl">⚠️</span>
+                        <AlertTriangle size={20} className="text-red-600 shrink-0" />
                         <div>
                             <h4 className="text-sm font-bold text-red-800 uppercase tracking-tight">System Alert</h4>
                             <p className="text-xs text-red-600 font-bold">{error}</p>
@@ -187,9 +189,9 @@ export default function AdminOverview() {
                     </div>
                 </div>
 
-                <StatCard icon="👥" label="Total Students" value={allStudents.length} sub="Active Scholars" />
-                <StatCard icon="📝" label="Pending Apps" value={stats.pending || applications.length} sub="Needs Action" alert={(stats.pending || applications.length) > 0} />
-                <StatCard icon="👨‍🏫" label="Expert Tutors" value={tutors.length} sub="Verified Staff" />
+                <StatCard icon={Users} label="Total Students" value={allStudents.length} sub="Active Scholars" />
+                <StatCard icon={FileText} label="Pending Apps" value={stats.pending || applications.length} sub="Needs Action" alert={(stats.pending || applications.length) > 0} />
+                <StatCard icon={GraduationCap} label="Expert Tutors" value={tutors.length} sub="Verified Staff" />
             </div>
 
             {/* Charts */}

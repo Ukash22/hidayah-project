@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { Globe, Clock, Eye } from 'lucide-react';
 import api, { asList } from '../../services/api';
 import { useToast, useConfirm } from '../../context/ToastContext';
 import { PageHeader } from '../../components/layout';
@@ -139,15 +140,18 @@ export default function AdminTutors() {
                                         <div className="font-bold text-slate-800 dark:text-slate-200 text-xs">{tutor.name}</div>
                                         <div className="text-[11px] text-primary font-semibold uppercase tracking-tight">{tutor.subjects?.slice(0, 40)}...</div>
                                     </td>
-                                    <td className="py-3 px-4">
-                                        <div className="text-[11px] text-slate-600 font-medium italic">{tutor.email}</div>
-                                        <div className="flex items-center gap-2 mt-1">
-                                            <span className="text-[12px]" title={tutor.user?.country}>{tutor.user?.country === 'Nigeria' ? '🇳🇬' : '🌍'}</span>
-                                            <span className="text-[11px] text-primary font-semibold uppercase tracking-tighter bg-primary/5 px-1.5 py-0.5 rounded">
-                                                🕒 {getLocalTime(tutor.user?.timezone)}
+                                    <td className="py-3.5 px-4">
+                                        <div className="text-xs text-slate-700 dark:text-slate-300 font-medium">{tutor.email}</div>
+                                        <div className="flex flex-wrap items-center gap-2 mt-1">
+                                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                                <Globe size={12} className="text-secondary" />
+                                                {tutor.user?.country || 'Global'}
+                                            </span>
+                                            <span className="inline-flex items-center gap-1 text-[11px] text-primary font-semibold uppercase tracking-tight bg-primary/10 px-2 py-0.5 rounded">
+                                                <Clock size={11} /> {getLocalTime(tutor.user?.timezone)}
                                             </span>
                                         </div>
-                                        <div className="text-[11px] text-slate-500 font-semibold uppercase mt-1">{tutor.experience} Years • {tutor.device}</div>
+                                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold uppercase mt-1">{tutor.experience} Years · {tutor.device}</div>
                                     </td>
                                     <td className="py-3 px-4 text-center">
                                         <div className="bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide mb-1">Active</div>
@@ -157,9 +161,9 @@ export default function AdminTutors() {
                                         <div className="flex flex-col gap-1 items-center">
                                             <button
                                                 onClick={() => setSelectedTutor(tutor)}
-                                                className="px-2 py-1 w-full bg-primary text-white rounded text-[11px] font-semibold uppercase shadow-sm hover:bg-primary/80 transition-colors flex items-center justify-center gap-1"
+                                                className="px-2.5 py-1.5 w-full bg-primary text-white rounded-lg text-[11px] font-semibold uppercase shadow-sm hover:bg-primary/85 transition-colors flex items-center justify-center gap-1.5"
                                             >
-                                                📋 View Profile
+                                                <Eye size={13} /> View Profile
                                             </button>
                                             <button
                                                 onClick={() => tutor.user?.id && handleDelete(tutor.user.id)}

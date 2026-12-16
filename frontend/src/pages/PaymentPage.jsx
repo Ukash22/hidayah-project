@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ShieldCheck, AlertTriangle, Zap, CreditCard, Landmark, Lock } from 'lucide-react';
 import api, { getApiError } from '../services/api';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
@@ -232,10 +233,10 @@ const PaymentPage = () => {
                         </div>
 
                         <div className="bg-emerald-600/5 backdrop-blur-md border border-emerald-500/10 rounded-card p-6">
-                            <h4 className="text-[11px] font-semibold uppercase tracking-wide text-emerald-500 mb-4 flex items-center gap-2">
-                                🛡️ Secure Gateway
+                            <h4 className="text-[11px] font-semibold uppercase tracking-wide text-emerald-500 mb-3 flex items-center gap-2">
+                                <ShieldCheck size={16} /> Secure Gateway
                             </h4>
-                            <p className="text-[11px] text-slate-500 leading-relaxed font-medium">
+                            <p className="text-[11px] text-slate-400 leading-relaxed font-medium">
                                 Your payment is processed securely via Paystack. We do not store your card details or sensitive bank information.
                             </p>
                         </div>
@@ -243,7 +244,7 @@ const PaymentPage = () => {
 
                     {/* Right Column: Checkout Form */}
                     <div className="lg:col-span-3">
-                        <div className="bg-slate-900 border border-white/10 rounded-card-lg shadow-2xl p-10 overflow-hidden relative group">
+                        <div className="bg-slate-900 border border-white/10 rounded-card-lg shadow-2xl p-6 sm:p-8 md:p-10 overflow-hidden relative group">
                             <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 blur-[60px] rounded-full group-hover:bg-emerald-500/20 transition-all duration-700"></div>
                             
                             <h1 className="text-3xl font-display font-bold text-white mb-2">
@@ -257,7 +258,7 @@ const PaymentPage = () => {
 
                             {error && (
                                 <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-4 mb-8 flex items-center gap-3 animate-in fade-in slide-in-from-top-2">
-                                    <span className="text-xl">⚠️</span>
+                                    <AlertTriangle size={18} className="text-red-400 shrink-0" />
                                     <p className="text-red-400 font-bold text-xs">{error}</p>
                                 </div>
                             )}
@@ -366,18 +367,18 @@ const PaymentPage = () => {
                                         <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
                                     ) : (
                                         <>
-                                            <span className="text-xl">⚡</span>
+                                            <Zap size={18} />
                                             {paymentMethod ? `Proceed to ${paymentMethod === 'card' ? 'Secure Checkout' : 'Provider'} →` : 'Select a Method First'}
                                         </>
                                     )}
                                 </button>
                             </div>
 
-                            <div className="flex items-center justify-center gap-6 mt-10 grayscale opacity-40 hover:grayscale-0 hover:opacity-100 transition-all">
-                                <span className="bg-white/80 p-2 rounded-lg text-slate-900 font-semibold text-[11px] uppercase tracking-tighter">Paystack</span>
-                                <span className="text-[14px]">💳</span>
-                                <span className="text-[14px]">🏦</span>
-                                <span className="text-[14px]">🔒</span>
+                            <div className="flex items-center justify-center gap-5 mt-10 text-slate-400">
+                                <span className="bg-white/90 px-2.5 py-1 rounded-lg text-slate-900 font-semibold text-[11px] uppercase tracking-tighter">Paystack</span>
+                                <CreditCard size={16} />
+                                <Landmark size={16} />
+                                <Lock size={16} />
                             </div>
                         </div>
 

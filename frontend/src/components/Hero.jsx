@@ -1,7 +1,7 @@
  
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { ArrowRight, MonitorCheck } from 'lucide-react';
+import { ArrowRight, MonitorCheck, Globe, Video, Award, BookOpen, CheckCircle2 } from 'lucide-react';
 import { useLocale } from '../context/LocaleContext';
 
 const Hero = () => {
@@ -60,31 +60,43 @@ const Hero = () => {
                 </motion.div>
 
                 <motion.div
-                    initial={{ opacity: 0, scale: 0.8 }}
+                    initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 1, delay: 0.2 }}
-                    className="relative hidden md:block"
+                    transition={{ duration: 0.8, delay: 0.15 }}
+                    className="relative"
                 >
-                    <div className="relative z-10 rounded-card-lg overflow-hidden shadow-2xl border-8 border-white">
-                        <div className="aspect-[4/5] bg-gradient-to-tr from-primary to-secondary relative flex items-end p-8">
-                            <img
-                                src="https://images.unsplash.com/photo-1596524430615-b46476dd9eb8?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80"
-                                alt="Student learning Quran"
-                                className="absolute inset-0 w-full h-full object-cover mix-blend-overlay opacity-50"
-                            />
-                            <div className="relative z-10 text-white">
-                                <p className="text-3xl font-display font-bold mb-2">"Knowledge is Light"</p>
-                                <p className="text-white/80">Connect with the Quran, anywhere.</p>
+                    <div className="relative z-10 rounded-card-lg bg-white border border-slate-200 shadow-2xl p-6 sm:p-8 space-y-6">
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                            <div className="flex items-center gap-3">
+                                <div className="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+                                    <Globe size={22} />
+                                </div>
+                                <div>
+                                    <p className="text-xs font-bold uppercase tracking-wider text-secondary">Global Classroom</p>
+                                    <h3 className="text-lg font-bold text-primary">Cambridge, CBT &amp; Islamic Studies</h3>
+                                </div>
                             </div>
+                            <span className="px-3 py-1 rounded-full bg-secondary/10 text-secondary text-xs font-bold">Live</span>
                         </div>
-                    </div>
 
-                    {/* Floating Badges */}
-                    <div className="absolute -top-6 -right-6 glass p-4 rounded-2xl shadow-lg z-20">
-                        <p className="text-secondary font-bold">1-on-1 Classes</p>
-                    </div>
-                    <div className="absolute -bottom-6 -left-6 glass p-4 rounded-2xl shadow-lg z-20">
-                        <p className="text-primary font-bold">Zoom Integrated</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {[
+                                { icon: Video, title: '1-on-1 Live HD', desc: 'Interactive whiteboard & video' },
+                                { icon: BookOpen, title: 'Cambridge & WAEC', desc: 'IGCSE, A-Level, IB, SAT, JAMB' },
+                                { icon: Award, title: 'Verified Tutors', desc: 'Vetted subject specialists' },
+                                { icon: CheckCircle2, title: 'Any Time Zone', desc: 'Auto-synced local class times' },
+                            ].map((item) => (
+                                <div key={item.title} className="p-4 rounded-2xl bg-surface border border-slate-100 flex items-start gap-3">
+                                    <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                                        <item.icon size={18} />
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-bold text-primary">{item.title}</p>
+                                        <p className="text-xs text-text-light mt-0.5">{item.desc}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 </motion.div>
             </div>

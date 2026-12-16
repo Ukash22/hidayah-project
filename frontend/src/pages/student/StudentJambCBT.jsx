@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import { Target } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/layout';
@@ -43,8 +44,10 @@ export default function StudentJambCBT() {
         <>
             <title>JAMB CBT — Hidayah</title>
             <PageHeader title="JAMB CBT Simulator" />
-            <div className="py-24 text-center bg-slate-50 dark:bg-slate-800/60 rounded-card-lg border border-dashed border-slate-200 dark:border-slate-700">
-                <div className="w-20 h-20 bg-primary/5 rounded-full flex items-center justify-center text-3xl mx-auto mb-8">🎯</div>
+            <div className="py-24 text-center bg-slate-50 dark:bg-slate-800/60 rounded-card-lg border border-dashed border-slate-200 dark:border-slate-700 px-6">
+                <div className="w-20 h-20 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-8">
+                    <Target size={34} />
+                </div>
                 <h4 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-2">Not applicable</h4>
                 <p className="text-slate-500 font-bold italic max-w-sm mx-auto">The CBT Simulator is available to students enrolled in Cambridge IGCSE, A-Level, IB, SAT, IELTS, JAMB, WAEC, NECO, or BECE preparation programmes.</p>
             </div>

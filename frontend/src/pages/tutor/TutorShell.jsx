@@ -1,5 +1,9 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+    Calendar, Inbox, Wallet, MessageSquare, BookOpen,
+    FileText, Video, Settings, ShieldCheck,
+} from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { DashboardShell } from '../../components/layout';
@@ -7,15 +11,15 @@ import { DashboardShell } from '../../components/layout';
 const NAV_GROUPS = [
     {
         items: [
-            { to: '/tutor/schedule', icon: '📅', label: 'Schedule', end: true },
-            { to: '/tutor/requests', icon: '📩', label: 'Requests' },
-            { to: '/tutor/wallet', icon: '💰', label: 'Wallet' },
-            { to: '/tutor/complaints', icon: '💬', label: 'Feedback' },
-            { to: '/tutor/materials', icon: '📚', label: 'Materials' },
-            { to: '/tutor/exams', icon: '📝', label: 'Exams' },
-            { to: '/tutor/media', icon: '📹', label: 'Media' },
-            { to: '/tutor/profile', icon: '⚙️', label: 'Settings' },
-            { to: '/tutor/account', icon: '🔐', label: 'Account' },
+            { to: '/tutor/schedule', icon: Calendar, label: 'Schedule', end: true },
+            { to: '/tutor/requests', icon: Inbox, label: 'Requests' },
+            { to: '/tutor/wallet', icon: Wallet, label: 'Wallet' },
+            { to: '/tutor/complaints', icon: MessageSquare, label: 'Feedback' },
+            { to: '/tutor/materials', icon: BookOpen, label: 'Materials' },
+            { to: '/tutor/exams', icon: FileText, label: 'Exams' },
+            { to: '/tutor/media', icon: Video, label: 'Media' },
+            { to: '/tutor/profile', icon: Settings, label: 'Settings' },
+            { to: '/tutor/account', icon: ShieldCheck, label: 'Account' },
         ]
     }
 ];

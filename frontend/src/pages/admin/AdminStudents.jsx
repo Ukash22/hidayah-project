@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Video } from 'lucide-react';
+import { Video, Globe, Clock, Settings } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api, { asList, getApiError } from '../../services/api';
 import { useToast, useConfirm } from '../../context/ToastContext';
@@ -226,12 +226,15 @@ export default function AdminStudents() {
                                         <div className="font-bold text-slate-800 dark:text-slate-200 text-xs">{student.user?.first_name} {student.user?.last_name}</div>
                                         <div className="text-[11px] text-slate-500 uppercase font-semibold">@{student.user?.username}</div>
                                     </td>
-                                    <td className="py-3 px-4">
-                                        <div className="font-bold text-slate-800 dark:text-slate-200 text-xs">{student.enrolled_course}</div>
-                                        <div className="flex items-center gap-2 mt-0.5">
-                                            <span className="text-[12px]">{student.user?.country === 'Nigeria' ? '🇳🇬' : '🌍'}</span>
-                                            <span className="text-[11px] text-amber-600 font-semibold uppercase bg-amber-50 px-1.5 py-0.5 rounded">
-                                                🕒 {getLocalTime(student.user?.timezone)}
+                                    <td className="py-3.5 px-4">
+                                        <div className="font-bold text-slate-900 dark:text-slate-100 text-xs">{student.enrolled_course}</div>
+                                        <div className="flex flex-wrap items-center gap-2 mt-1">
+                                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                                <Globe size={12} className="text-secondary" />
+                                                {student.user?.country || 'Global'}
+                                            </span>
+                                            <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-300 font-semibold uppercase bg-amber-50 dark:bg-amber-900/30 px-2 py-0.5 rounded">
+                                                <Clock size={11} /> {getLocalTime(student.user?.timezone)}
                                             </span>
                                         </div>
                                     </td>
@@ -258,7 +261,7 @@ export default function AdminStudents() {
                                     </td>
                                     <td className="py-3 px-4">
                                         <div className="flex flex-col gap-1 items-center">
-                                            <button onClick={() => openManage(student)} className="px-3 py-1 w-full flex justify-center bg-slate-100 dark:bg-slate-800 text-slate-600 rounded-md text-[11px] font-semibold uppercase hover:bg-slate-200 items-center gap-1">⚙️ Manage</button>
+                                            <button onClick={() => openManage(student)} className="px-3 py-1.5 w-full flex justify-center bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-lg text-[11px] font-semibold uppercase hover:bg-slate-200 dark:hover:bg-slate-700 items-center gap-1.5"><Settings size={13} /> Manage</button>
                                             <button onClick={() => student.user?.id && handleDelete(student.user.id)} className="px-3 py-1 w-full flex justify-center bg-red-50 text-red-600 rounded-md text-[11px] font-semibold uppercase hover:bg-red-100 items-center">Delete</button>
                                         </div>
                                     </td>

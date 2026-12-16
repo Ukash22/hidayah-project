@@ -1,4 +1,6 @@
+import { Sun, Moon, Menu } from 'lucide-react';
 import NotificationCenter from '../NotificationCenter';
+import LocaleSwitcher from '../LocaleSwitcher';
 
 export default function TopBar({ onMenuOpen, isDark, onToggleTheme }) {
     const hamBg = isDark ? 'bg-slate-800 hover:bg-slate-700' : 'bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800';
@@ -13,11 +15,7 @@ export default function TopBar({ onMenuOpen, isDark, onToggleTheme }) {
                 aria-label="Open navigation menu"
                 className={`p-2.5 rounded-xl ${hamBg} transition-all active:scale-90`}
             >
-                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={hamIcon} aria-hidden="true">
-                    <line x1="4" y1="12" x2="20" y2="12" />
-                    <line x1="4" y1="6" x2="20" y2="6" />
-                    <line x1="4" y1="18" x2="20" y2="18" />
-                </svg>
+                <Menu size={20} className={hamIcon} />
             </button>
 
             <div className="flex items-center gap-2">
@@ -25,13 +23,14 @@ export default function TopBar({ onMenuOpen, isDark, onToggleTheme }) {
                 <span className={`font-bold ${textColor} tracking-tight`}>HIDAYAH</span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+                <LocaleSwitcher compact />
                 <button
                     onClick={onToggleTheme}
                     aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                    className={`p-2 rounded-xl ${hamBg} text-lg transition-all`}
+                    className={`p-2 rounded-xl ${hamBg} transition-all`}
                 >
-                    {isDark ? '☀️' : '🌙'}
+                    {isDark ? <Sun size={18} className="text-amber-400" /> : <Moon size={18} className={hamIcon} />}
                 </button>
                 <NotificationCenter />
             </div>

@@ -9,6 +9,7 @@ import {
     AlertCircle as IconAlertCircle, Wallet as IconWallet, BookOpen as IconBookOpen,
     GraduationCap as IconGraduationCap, Bell as IconBell, ArrowRight as IconArrowRight,
     Search as IconSearch, Clock as IconClock, Calendar as IconCalendar, PlayCircle as IconPlayCircle,
+    Video as IconVideo, Info as IconInfo, FlaskConical as IconFlaskConical,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -213,8 +214,10 @@ export default function StudentOverview() {
                 {activeClass && (
                     <div className="bg-primary rounded-card-lg p-6 md:p-10 flex flex-col md:flex-row items-center justify-between gap-10 shadow-2xl relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 blur-3xl rounded-full translate-x-1/2 -translate-y-1/2" />
-                        <div className="flex items-center gap-10 relative z-10">
-                            <div className="w-20 h-20 bg-white/20 backdrop-blur-xl rounded-card flex items-center justify-center text-4xl shadow-2xl">🏫</div>
+                        <div className="flex items-center gap-5 sm:gap-8 relative z-10">
+                            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-white/20 backdrop-blur-xl rounded-card flex items-center justify-center text-white shadow-2xl shrink-0">
+                                <IconVideo size={32} />
+                            </div>
                             <div>
                                 <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100/60 mb-1">Session In Progress</p>
                                 <h4 className="text-white font-bold text-xl">Live Class Now Active!</h4>
@@ -289,7 +292,7 @@ export default function StudentOverview() {
                                 </h3>
                                 <div className="space-y-4">
                                     {bookings.filter(b => !b.paid).map(b => (
-                                        <div key={b.id} className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-6 rounded-2xl flex justify-between items-center shadow-sm">
+                                        <div key={b.id} className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-5 sm:p-6 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shadow-sm">
                                             <div>
                                                 <div className="flex items-center gap-2 mb-1.5">
                                                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/20">
@@ -299,7 +302,7 @@ export default function StudentOverview() {
                                                 <h4 className="text-slate-900 dark:text-slate-100 font-bold">{b.subject} with {b.tutor_name}</h4>
                                                 <p className="text-xs text-slate-500">Total Price: ₦{parseFloat(b.price || 0).toLocaleString()}</p>
                                             </div>
-                                            <button onClick={() => navigate(`/payment?booking_id=${b.id}`)} className="bg-primary hover:bg-primary-dark text-white px-6 py-2 rounded-xl text-[11px] font-semibold uppercase tracking-wide transition-all shadow-md">Pay Now</button>
+                                            <button onClick={() => navigate(`/payment?booking_id=${b.id}`)} className="w-full sm:w-auto bg-primary hover:bg-primary-dark text-white px-6 py-2.5 rounded-xl text-[11px] font-semibold uppercase tracking-wide transition-all shadow-md">Pay Now</button>
                                         </div>
                                     ))}
                                 </div>
@@ -321,15 +324,15 @@ export default function StudentOverview() {
                                                     <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                                                         Paid · ₦{parseFloat(b.price || 0).toLocaleString()}
                                                     </span>
-                                                    <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-700 dark:text-amber-300">
-                                                        ⏳ Waiting for Admin Approval
+                                                    <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-700 dark:text-amber-300 inline-flex items-center gap-1">
+                                                        <IconClock size={10} /> Waiting for Admin Approval
                                                     </span>
                                                 </div>
                                                 <h4 className="text-slate-900 dark:text-slate-100 font-bold text-base">{b.subject}</h4>
                                                 <p className="text-xs text-slate-500 font-medium">Assigned Tutor: {b.tutor_name || 'TBA'}</p>
                                                 <div className="mt-3 bg-amber-50 dark:bg-amber-950/40 p-3 rounded-xl border border-amber-200/80 dark:border-amber-500/30">
                                                     <p className="text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-2">
-                                                        <span>ℹ️</span>
+                                                        <IconInfo size={14} className="shrink-0" />
                                                         <span>{b.approval_message || "Waiting for Admin approval. Your class link will be generated once approved by Admin."}</span>
                                                     </p>
                                                 </div>
@@ -349,8 +352,8 @@ export default function StudentOverview() {
                                 {profile?.enrollments?.map((enr, i) => (
                                     <div key={`enr-${i}`} className="bg-white dark:bg-slate-900 rounded-card p-6 border border-slate-100 dark:border-slate-800 hover:border-primary/30 transition-all shadow-sm">
                                         <div className="flex justify-between items-start mb-6">
-                                            <div className="w-12 h-12 bg-slate-50 dark:bg-slate-800/60 rounded-2xl flex items-center justify-center text-xl shadow-inner ring-1 ring-slate-100">
-                                                {['Quran', 'Arabic', 'Islamic'].some(s => enr.subject_name?.includes(s)) ? '🌙' : '🧪'}
+                                            <div className="w-12 h-12 bg-primary/10 text-primary rounded-2xl flex items-center justify-center shadow-inner ring-1 ring-primary/15">
+                                                {['Quran', 'Arabic', 'Islamic'].some(s => enr.subject_name?.includes(s)) ? <IconBookOpen size={20} /> : <IconFlaskConical size={20} />}
                                             </div>
                                             <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.1em] ${enr.status === 'APPROVED' ? 'bg-primary/10 text-primary' : 'bg-indigo-500/10 text-indigo-500'}`}>
                                                 {enr.status}
@@ -372,7 +375,7 @@ export default function StudentOverview() {
                                                     onClick={() => navigate(`/live/${enr.id || enr.db_id}`)}
                                                     className="w-full bg-primary text-white py-3 rounded-xl font-semibold text-[11px] uppercase tracking-wide text-center shadow-lg shadow-primary/20 hover:scale-[1.02] transition-all flex items-center justify-center gap-2"
                                                 >
-                                                    📹 Enter Subject Classroom ↗
+                                                    <IconVideo size={15} /> Enter Subject Classroom ↗
                                                 </button>
                                             )}
                                             <Link to="/student/classes" className="w-full text-primary py-1 font-semibold text-[11px] uppercase tracking-wide hover:underline text-center">
@@ -399,7 +402,9 @@ export default function StudentOverview() {
                             <div className="space-y-4">
                                 {classes.length > 0 ? classes.slice(0, 3).map((cls, i) => (
                                     <div key={i} className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-card p-6 flex flex-col md:flex-row items-center gap-6 hover:border-primary/30 transition-all shadow-sm">
-                                        <div className="w-16 h-16 bg-slate-50 dark:bg-slate-800/60 rounded-2xl flex items-center justify-center text-2xl shadow-inner">🎓</div>
+                                        <div className="w-14 h-14 bg-primary/10 text-primary rounded-2xl flex items-center justify-center shadow-inner shrink-0">
+                                            <IconGraduationCap size={26} />
+                                        </div>
                                         <div className="flex-1 text-center md:text-left">
                                             <h4 className="text-lg font-bold text-slate-900 dark:text-slate-100">{cls.subject}</h4>
                                             <p className="text-[11px] font-semibold text-primary uppercase tracking-wide mt-1">Scheduled for {new Date(cls.scheduled_at).toLocaleDateString()}</p>

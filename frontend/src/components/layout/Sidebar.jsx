@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
+import { Sun, Moon, Home, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import NotificationCenter from '../NotificationCenter';
+import LocaleSwitcher from '../LocaleSwitcher';
 import SidebarGroup from './SidebarGroup';
 
 const PORTAL_LABEL = {
@@ -59,32 +61,32 @@ export default function Sidebar({ navGroups, role, isDark, onToggleTheme, onLogo
                 <button
                     onClick={onToggleTheme}
                     aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-semibold transition-all bg-white/5 hover:bg-white/10 text-slate-500 border border-white/10"
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-semibold transition-all bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10"
                 >
-                    <span className="text-lg">{isDark ? '☀️' : '🌙'}</span>
+                    {isDark ? <Sun size={16} className="text-amber-400 shrink-0" /> : <Moon size={16} className="text-blue-400 shrink-0" />}
                     <span className="flex-1 text-left">{isDark ? 'Light Mode' : 'Dark Mode'}</span>
                     <div className={`w-10 h-5 rounded-full transition-all relative ${isDark ? 'bg-primary' : 'bg-slate-600'}`}>
                         <div className={`absolute top-0.5 w-4 h-4 bg-white dark:bg-slate-900 rounded-full shadow transition-all ${isDark ? 'left-5' : 'left-0.5'}`} />
                     </div>
                 </button>
 
-                <div className="flex items-center justify-between px-2 py-1">
+                <div className="flex items-center justify-between gap-2 px-2 py-1">
                     <NotificationCenter />
-                    <span className="text-slate-600 text-[11px] font-semibold uppercase tracking-wide">Alerts</span>
+                    <LocaleSwitcher compact />
                 </div>
 
                 <Link
                     to="/"
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-semibold transition-all hover:bg-white/5 hover:text-slate-300 text-slate-500"
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-semibold transition-all hover:bg-white/5 hover:text-white text-slate-300"
                 >
-                    <span>🏠</span><span>Home Page</span>
+                    <Home size={16} className="shrink-0" /><span>Home Page</span>
                 </Link>
 
                 <button
                     onClick={onLogout}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-semibold transition-all hover:bg-red-500/10 hover:text-red-400 text-slate-500"
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-semibold transition-all hover:bg-red-500/10 hover:text-red-400 text-slate-300"
                 >
-                    <span>🚪</span><span>Logout</span>
+                    <LogOut size={16} className="shrink-0" /><span>Logout</span>
                 </button>
             </div>
         </div>
