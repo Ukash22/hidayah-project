@@ -410,6 +410,7 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL") or (f"Hidayah e-Madarasah <
 SERVER_EMAIL = EMAIL_HOST_USER or "hidayah.support@gmail.com"
 EMAIL_TIMEOUT = 30 # seconds
 NGN_PER_USD = float(os.getenv("NGN_PER_USD", "1600"))
+PAYSTACK_ALLOW_USD = os.getenv("PAYSTACK_ALLOW_USD", "False").lower() == "true"
 
 # Zoom API Configuration
 ZOOM_ACCOUNT_ID = os.getenv('ZOOM_ACCOUNT_ID')

@@ -7,7 +7,7 @@ import { useLocale } from '../context/LocaleContext';
 
 const PaymentPage = () => {
     const { user, token } = useAuth();
-    const { currency, setCurrency, formatPrice } = useLocale();
+    const { currency, setCurrency, formatPrice, ngnPerUsd } = useLocale();
     const navigate = useNavigate();
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -208,7 +208,7 @@ const PaymentPage = () => {
                                 <div className="p-4 bg-white/5 rounded-2xl border border-white/5">
                                     <p className="text-[11px] font-semibold uppercase text-slate-500 tracking-wide mb-3">Wallet Balance</p>
                                     <div className="flex items-baseline gap-2">
-                                        <span className="text-2xl font-bold text-white">₦{parseFloat(profile?.wallet_balance || 0).toLocaleString()}</span>
+                                        <span className="text-2xl font-bold text-white">{formatPrice(profile?.wallet_balance || 0)}</span>
                                         <span className="text-[10px] text-emerald-500 font-bold">Current</span>
                                     </div>
                                 </div>
@@ -216,12 +216,17 @@ const PaymentPage = () => {
                                 <div className="space-y-3 pt-4 border-t border-white/5">
                                     <div className="flex justify-between items-center text-xs">
                                         <span className="text-slate-500">Processing Fee</span>
-                                        <span className="text-slate-300 font-bold">₦0.00</span>
+                                        <span className="text-slate-300 font-bold">{formatPrice(0)}</span>
                                     </div>
                                     <div className="flex justify-between items-center text-xs">
                                         <span className="text-slate-500">Total Charged</span>
-                                        <span className="text-lg font-bold text-emerald-500">₦{parseFloat(loadAmount || 0).toLocaleString()}</span>
+                                        <span className="text-lg font-bold text-emerald-500">{formatPrice(loadAmount || 0)}</span>
                                     </div>
+                                    {currency === 'USD' && parseFloat(loadAmount || 0) > 0 && (
+                                        <p className="text-[10px] text-slate-400 leading-relaxed pt-1">
+                                            Processed via Paystack International Card at ~₦{Math.round(parseFloat(loadAmount || 0)).toLocaleString()} (your bank auto-converts from USD).
+                                        </p>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -260,13 +265,43 @@ const PaymentPage = () => {
                             <div className="space-y-8">
                                 {/* Amount Input */}
                                 <div className="space-y-4">
-                                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 ml-1">Input Top-up Amount</label>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 ml-1">
+                                            {bookingId || profile?.payment_status === 'UNPAID' ? `Amount (${currency})` : `Input Top-up Amount (${currency})`}
+                                        </label>
+                                        <div className="flex rounded-xl border border-white/10 overflow-hidden text-[10px] font-bold">
+                                            <button
+                                                type="button"
+                                                onClick={() => setCurrency('NGN')}
+                                                className={`px-2.5 py-1 ${currency === 'NGN' ? 'bg-emerald-600 text-white' : 'bg-white/5 text-slate-400'}`}
+                                            >
+                                                ₦ NGN
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setCurrency('USD')}
+                                                className={`px-2.5 py-1 ${currency === 'USD' ? 'bg-indigo-600 text-white' : 'bg-white/5 text-slate-400'}`}
+                                            >
+                                                $ USD
+                                            </button>
+                                        </div>
+                                    </div>
                                     <div className="relative">
-                                        <span className="absolute left-6 top-1/2 -translate-y-1/2 text-2xl font-bold text-emerald-500/40">₦</span>
+                                        <span className="absolute left-6 top-1/2 -translate-y-1/2 text-2xl font-bold text-emerald-500/40">
+                                            {currency === 'USD' ? '$' : '₦'}
+                                        </span>
                                         <input
                                             type="number"
-                                            value={loadAmount}
-                                            onChange={(e) => setLoadAmount(e.target.value)}
+                                            step={currency === 'USD' ? '0.5' : '100'}
+                                            value={
+                                                currency === 'USD'
+                                                    ? (parseFloat(loadAmount || 0) > 0 ? Number((parseFloat(loadAmount) / ngnPerUsd).toFixed(2)) : '')
+                                                    : loadAmount
+                                            }
+                                            onChange={(e) => {
+                                                const val = parseFloat(e.target.value) || 0;
+                                                setLoadAmount(currency === 'USD' ? String(Math.round(val * ngnPerUsd)) : e.target.value);
+                                            }}
                                             readOnly={!!bookingId || profile?.payment_status === 'UNPAID'}
                                             className={`w-full bg-white/5 border-2 border-white/5 rounded-3xl p-6 pl-12 font-bold text-3xl text-white outline-none focus:border-emerald-500/30 focus:bg-white/10 transition-all ${bookingId || profile?.payment_status === 'UNPAID' ? 'opacity-50 cursor-not-allowed' : ''}`}
                                             placeholder="0.00"
@@ -274,15 +309,19 @@ const PaymentPage = () => {
                                     </div>
                                     {!bookingId && profile?.payment_status !== 'UNPAID' && (
                                         <div className="flex flex-wrap gap-2 pt-2">
-                                            {['5000', '10000', '25000', '50000'].map(amt => (
-                                                <button 
-                                                    key={amt}
-                                                    onClick={() => setLoadAmount(amt)}
-                                                    className={`px-4 py-2 rounded-xl text-[11px] font-semibold uppercase tracking-wide transition-all border ${loadAmount === amt ? 'bg-emerald-500 border-emerald-500 text-white shadow-lg shadow-emerald-500/20' : 'bg-white/5 border-white/10 text-slate-500 hover:border-white/20'}`}
-                                                >
-                                                    ₦{parseInt(amt).toLocaleString()}
-                                                </button>
-                                            ))}
+                                            {(currency === 'USD' ? [5, 10, 25, 50] : [5000, 10000, 25000, 50000]).map(amt => {
+                                                const ngnEquivalent = currency === 'USD' ? String(amt * ngnPerUsd) : String(amt);
+                                                return (
+                                                    <button 
+                                                        key={amt}
+                                                        type="button"
+                                                        onClick={() => setLoadAmount(ngnEquivalent)}
+                                                        className={`px-4 py-2 rounded-xl text-[11px] font-semibold uppercase tracking-wide transition-all border ${String(loadAmount) === ngnEquivalent ? 'bg-emerald-500 border-emerald-500 text-white shadow-lg shadow-emerald-500/20' : 'bg-white/5 border-white/10 text-slate-500 hover:border-white/20'}`}
+                                                    >
+                                                        {currency === 'USD' ? `$${amt}` : `₦${amt.toLocaleString()}`}
+                                                    </button>
+                                                );
+                                            })}
                                         </div>
                                     )}
                                 </div>

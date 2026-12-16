@@ -17,6 +17,8 @@ class PaystackService:
         currency = (currency or "NGN").upper()
         if currency not in ("NGN", "USD"):
             currency = "NGN"
+        if currency == "USD" and not getattr(settings, "PAYSTACK_ALLOW_USD", False):
+            currency = "NGN"
         print(f"DEBUG: [PaystackService] Init for {email}, Amount: {amount} {currency}, Ref: {reference}")
         """
         Initialize a Paystack payment transaction
@@ -58,10 +60,12 @@ class PaystackService:
         
         try:
             response = requests.post(url, json=payload, headers=headers, timeout=10)
-            response.raise_for_status()
-            data = response.json()
-            
-            if data.get("status"):
+            try:
+                data = response.json()
+            except ValueError:
+                data = {}
+
+            if response.ok and data.get("status"):
                 return {
                     "success": True,
                     "authorization_url": data["data"]["authorization_url"],
@@ -71,7 +75,7 @@ class PaystackService:
             else:
                 return {
                     "success": False,
-                    "message": data.get("message", "Payment initialization failed")
+                    "message": data.get("message") or f"Payment initialization failed (HTTP {response.status_code})"
                 }
         except requests.exceptions.RequestException as e:
             return {
