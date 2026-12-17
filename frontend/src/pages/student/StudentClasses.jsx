@@ -167,38 +167,38 @@ export default function StudentClasses() {
 
             {/* Monthly Auto-Renewal Settings Card */}
             {bookings.filter(b => b.paid).length > 0 && (
-                <div className="mb-8 bg-gradient-to-br from-emerald-950/20 via-slate-900 to-slate-900 border border-emerald-500/20 rounded-3xl p-6 shadow-sm">
+                <div className="mb-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
                     <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center border border-emerald-500/20">
+                            <div className="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center border border-primary/20">
                                 <RefreshCw size={18} />
                             </div>
                             <div>
-                                <h3 className="text-base font-bold text-white flex items-center gap-2">
+                                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                                     Monthly Class Auto-Renewal
-                                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Seamless Learning</span>
+                                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-secondary/10 text-secondary border border-secondary/20">Seamless Learning</span>
                                 </h3>
-                                <p className="text-xs text-slate-400">Keep your classes active next month automatically without re-booking</p>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">Keep your classes active next month automatically without re-booking</p>
                             </div>
                         </div>
                     </div>
 
                     <div className="grid gap-3">
                         {bookings.filter(b => b.paid).map(b => (
-                            <div key={b.id} className="bg-slate-850/80 rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+                            <div key={b.id} className="bg-surface dark:bg-slate-800/70 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-4">
                                 <div>
-                                    <p className="font-bold text-white text-sm">{b.subject}</p>
-                                    <p className="text-xs text-slate-400">with {b.tutor_name || 'Assigned Tutor'} · {formatPrice(b.price)} / month</p>
-                                    <p className="text-[11px] text-emerald-400/90 mt-1 flex items-center gap-1.5">
+                                    <p className="font-bold text-slate-900 dark:text-white text-sm">{b.subject}</p>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">with {b.tutor_name || 'Assigned Tutor'} · {formatPrice(b.price)} / month</p>
+                                    <p className="text-[11px] text-primary dark:text-blue-300 mt-1 flex items-center gap-1.5">
                                         {b.auto_renew ? (
                                             <>
-                                                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                                                <span className="w-2 h-2 rounded-full bg-secondary animate-pulse" />
                                                 <span>Auto-renew is ON. Platform will auto-renew next month from your wallet.</span>
                                             </>
                                         ) : (
                                             <>
-                                                <span className="w-2 h-2 rounded-full bg-slate-500" />
-                                                <span className="text-slate-400">Auto-renew is OFF. Turn ON to lock in your tutor's slot for next month.</span>
+                                                <span className="w-2 h-2 rounded-full bg-slate-400" />
+                                                <span className="text-slate-500 dark:text-slate-400">Auto-renew is OFF. Turn ON to lock in your tutor's slot for next month.</span>
                                             </>
                                         )}
                                     </p>
@@ -209,8 +209,8 @@ export default function StudentClasses() {
                                     disabled={!!togglingRenew[b.id]}
                                     className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wide transition-all flex items-center gap-2 ${
                                         b.auto_renew
-                                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20'
-                                            : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
+                                            ? 'bg-primary hover:bg-primary-dark text-white shadow-lg shadow-primary/20'
+                                            : 'bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
                                     }`}
                                 >
                                     <RefreshCw size={13} className={togglingRenew[b.id] ? 'animate-spin' : ''} />

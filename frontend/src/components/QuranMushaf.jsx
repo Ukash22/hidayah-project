@@ -1112,18 +1112,18 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
     const currentSurahObj = surahs.find(s => s.id === selectedSurah);
 
     return (
-        <div className="bg-[#E4ECE7] text-[#1D382B] rounded-3xl p-3 sm:p-6 shadow-2xl border border-emerald-900/15 max-w-5xl mx-auto font-sans relative overflow-hidden">
+        <div className="bg-surface text-slate-900 rounded-3xl p-3 sm:p-6 shadow-xl border border-slate-200 max-w-5xl mx-auto font-sans relative overflow-hidden">
             {/* ── Top Bar: Title & Stats ── */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-emerald-900/10">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
                 <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1 shadow-xs">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-50 text-primary border border-blue-200 flex items-center gap-1 shadow-xs">
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                         HIDAYAH AI TUTOR
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100/80 text-amber-900 border border-amber-300">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-primary border border-blue-200">
                         🔥 1d Streak
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-100/80 text-teal-900 border border-teal-300">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-800 border border-sky-200">
                         🎯 61% Avg (11 sessions)
                     </span>
                 </div>
@@ -1137,7 +1137,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                 setSelectedReciter(Number(e.target.value));
                                 pauseAudio();
                             }}
-                            className="bg-white/90 border border-emerald-900/20 rounded-xl px-3 py-1.5 text-xs font-bold text-emerald-950 focus:border-emerald-600 outline-none shadow-xs"
+                            className="bg-white/90 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-primary focus:border-primary outline-none shadow-xs"
                         >
                             {RECITERS.map(r => (
                                 <option key={r.id} value={r.id}>{r.name}</option>
@@ -1148,7 +1148,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     {onClose && (
                         <button
                             onClick={onClose}
-                            className="w-8 h-8 rounded-full bg-emerald-950/10 hover:bg-emerald-950/20 text-emerald-950 flex items-center justify-center font-bold text-sm transition-all"
+                            className="w-8 h-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary flex items-center justify-center font-bold text-sm transition-all"
                             title="Close Mushaf"
                         >
                             ✕
@@ -1159,29 +1159,29 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
             {/* ── Heading: Hidayah AI Mushaf Companion ── */}
             <div className="mt-2 mb-3">
-                <h2 className="text-xl sm:text-2xl font-black text-emerald-950 tracking-tight flex items-center gap-2">
+                <h2 className="text-xl sm:text-2xl font-black text-primary tracking-tight flex items-center gap-2">
                     <span>📖</span> Hidayah AI Mushaf Companion
                 </h2>
-                <div className="flex items-center gap-2 text-xs text-emerald-800/80 mt-0.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <div className="flex items-center gap-2 text-xs text-slate-600 mt-0.5">
+                    <span className="w-2 h-2 rounded-full bg-secondary"></span>
                     <span>Global Quran Voice Auto-Detection &bull; Highlights Exact Page, Ayah & Mistake Places</span>
                 </div>
             </div>
 
             {/* ── Mode Selection & Filter Pills ── */}
-            <div className="bg-white/70 backdrop-blur-xs p-2.5 rounded-2xl border border-emerald-900/10 shadow-xs mb-3 space-y-2">
+            <div className="bg-white/70 backdrop-blur-xs p-2.5 rounded-2xl border border-slate-200 shadow-xs mb-3 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     {/* Reading vs Hifz Recall */}
-                    <div className="inline-flex p-1 bg-emerald-950/5 rounded-xl border border-emerald-900/10 text-xs font-bold">
+                    <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs font-bold">
                         <button
                             onClick={() => setReadingMode('visible')}
-                            className={`px-3 py-1 rounded-lg transition-all ${readingMode === 'visible' ? 'bg-emerald-800 text-white shadow-xs' : 'text-emerald-800/70 hover:text-emerald-950'}`}
+                            className={`px-3 py-1 rounded-lg transition-all ${readingMode === 'visible' ? 'bg-primary text-white shadow-xs' : 'text-slate-500 hover:text-primary'}`}
                         >
                             Reading (Visible)
                         </button>
                         <button
                             onClick={() => setReadingMode('blurred')}
-                            className={`px-3 py-1 rounded-lg transition-all ${readingMode === 'blurred' ? 'bg-emerald-800 text-white shadow-xs' : 'text-emerald-800/70 hover:text-emerald-950'}`}
+                            className={`px-3 py-1 rounded-lg transition-all ${readingMode === 'blurred' ? 'bg-primary text-white shadow-xs' : 'text-slate-500 hover:text-primary'}`}
                         >
                             Hifz Recall (Blurred)
                         </button>
@@ -1191,22 +1191,22 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     <div className="flex items-center gap-1.5 flex-wrap text-xs">
                         <button
                             onClick={() => setFilterTiming('after')}
-                            className={`px-2.5 py-1 rounded-lg font-bold border transition-all ${filterTiming === 'after' ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white/80 text-emerald-900 border-emerald-900/15'}`}
+                            className={`px-2.5 py-1 rounded-lg font-bold border transition-all ${filterTiming === 'after' ? 'bg-primary text-white border-primary' : 'bg-white/80 text-primary border-slate-200'}`}
                         >
                             After Finish
                         </button>
                         <button
                             onClick={() => setFilterTiming('live')}
-                            className={`px-2.5 py-1 rounded-lg font-bold border transition-all ${filterTiming === 'live' ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white/80 text-emerald-900 border-emerald-900/15'}`}
+                            className={`px-2.5 py-1 rounded-lg font-bold border transition-all ${filterTiming === 'live' ? 'bg-primary text-white border-primary' : 'bg-white/80 text-primary border-slate-200'}`}
                         >
                             Live While Reciting
                         </button>
                         <button
                             onClick={() => setAutoDetect(!autoDetect)}
-                            className={`px-2.5 py-1 rounded-lg font-bold border flex items-center gap-1.5 transition-all ${autoDetect ? 'bg-emerald-100 text-emerald-900 border-emerald-400' : 'bg-white/80 text-emerald-800/70 border-emerald-900/15'}`}
+                            className={`px-2.5 py-1 rounded-lg font-bold border flex items-center gap-1.5 transition-all ${autoDetect ? 'bg-blue-50 text-primary border-secondary' : 'bg-white/80 text-slate-500 border-slate-200'}`}
                         >
                             <span>Auto-Detect Surah & Ayah</span>
-                            <span className={`text-[9px] px-1 py-0.2 rounded font-black ${autoDetect ? 'bg-emerald-700 text-white' : 'bg-gray-200 text-gray-700'}`}>
+                            <span className={`text-[9px] px-1 py-0.2 rounded font-black ${autoDetect ? 'bg-primary text-white' : 'bg-gray-200 text-gray-700'}`}>
                                 {autoDetect ? 'ON' : 'OFF'}
                             </span>
                         </button>
@@ -1214,9 +1214,9 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 </div>
 
                 {/* Quick Passages Chips */}
-                <div className="pt-2 border-t border-emerald-900/5">
+                <div className="pt-2 border-t border-slate-100">
                     <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] no-scrollbar">
-                        <span className="font-extrabold uppercase tracking-wide text-emerald-900/60 whitespace-nowrap mr-1">
+                        <span className="font-extrabold uppercase tracking-wide text-slate-500 whitespace-nowrap mr-1">
                             Passages:
                         </span>
                         {QUICK_PASSAGES.map((qp, idx) => {
@@ -1227,8 +1227,8 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                     onClick={() => handleSelectQuickPassage(qp)}
                                     className={`whitespace-nowrap px-2.5 py-0.5 rounded-full border text-xs font-semibold transition-all hover:scale-102 shadow-2xs ${
                                         isCurrent
-                                            ? 'bg-emerald-800 text-white border-emerald-800'
-                                            : 'bg-white/90 hover:bg-emerald-50 border-emerald-900/15 text-emerald-900'
+                                            ? 'bg-primary text-white border-primary'
+                                            : 'bg-white/90 hover:bg-blue-50 border-slate-200 text-primary'
                                     }`}
                                 >
                                     <span className="font-mono text-[10px] mr-1 opacity-80">{qp.range}</span>
@@ -1241,15 +1241,15 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             </div>
 
             {/* ── Surah & Ayah Range Selector ── */}
-            <div className="bg-white/80 p-3 rounded-2xl border border-emerald-900/10 shadow-xs mb-3 grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+            <div className="bg-white/80 p-3 rounded-2xl border border-slate-200 shadow-xs mb-3 grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
                 <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-emerald-900/70 mb-1">
+                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-600 mb-1">
                         Surah
                     </label>
                     <select
                         value={selectedSurah}
                         onChange={handleSurahChange}
-                        className="w-full bg-white border border-emerald-900/20 rounded-xl px-3 py-1.5 text-xs font-bold text-emerald-950 focus:border-emerald-600 outline-none shadow-2xs"
+                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-primary focus:border-primary outline-none shadow-2xs"
                     >
                         {surahs.map(s => (
                             <option key={s.id} value={s.id}>
@@ -1260,7 +1260,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 </div>
 
                 <div>
-                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-emerald-900/70 mb-1">
+                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-600 mb-1">
                         Ayah From
                     </label>
                     <input
@@ -1269,12 +1269,12 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                         max="286"
                         value={ayahFrom}
                         onChange={(e) => setAyahFrom(Math.max(1, Number(e.target.value)))}
-                        className="w-full bg-white border border-emerald-900/20 rounded-xl px-3 py-1.5 text-xs font-bold text-emerald-950 focus:border-emerald-600 outline-none shadow-2xs"
+                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-primary focus:border-primary outline-none shadow-2xs"
                     />
                 </div>
 
                 <div>
-                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-emerald-900/70 mb-1">
+                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-600 mb-1">
                         Ayah To
                     </label>
                     <div className="flex gap-2">
@@ -1284,11 +1284,11 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                             max="286"
                             value={ayahTo}
                             onChange={(e) => setAyahTo(Math.max(ayahFrom, Number(e.target.value)))}
-                            className="w-20 bg-white border border-emerald-900/20 rounded-xl px-3 py-1.5 text-xs font-bold text-emerald-950 focus:border-emerald-600 outline-none shadow-2xs"
+                            className="w-20 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-primary focus:border-primary outline-none shadow-2xs"
                         />
                         <button
                             onClick={handleOpenInMushaf}
-                            className="flex-1 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl px-3 py-1.5 text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1 whitespace-nowrap"
+                            className="flex-1 bg-primary hover:bg-primary-dark text-white rounded-xl px-3 py-1.5 text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1 whitespace-nowrap"
                         >
                             <span>📖 Open</span>
                         </button>
@@ -1297,9 +1297,9 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             </div>
 
             {/* ── Tap Mic & Recite Action Card ── */}
-            <div className="bg-[#0B3B2B] text-white p-3.5 rounded-2xl shadow-md mb-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="bg-gradient-to-r from-primary to-primary-dark text-white p-3.5 rounded-2xl shadow-md mb-3 flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all ${isRecording ? 'bg-emerald-500/20 text-emerald-300 ring-2 ring-emerald-400/80 animate-pulse' : 'bg-emerald-700/80 text-emerald-200'}`}>
+                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all ${isRecording ? 'bg-white/15 text-sky-200 ring-2 ring-secondary-light animate-pulse' : 'bg-white/15 text-blue-100'}`}>
                         <span className="text-xl">🎙️</span>
                     </div>
                     <div>
@@ -1310,15 +1310,15 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                             </span>
                             {isRecording ? (
                                 <div className="flex items-center gap-2">
-                                    <span className="font-mono text-xs font-black text-emerald-300">
+                                    <span className="font-mono text-xs font-black text-sky-200">
                                         {formatTimer(recordingTime)}
                                     </span>
                                     {/* Animated audio equalizer waveform bars */}
                                     <div className="flex items-center gap-0.5 h-3">
-                                        <span className="w-0.5 h-3 bg-emerald-400 animate-pulse"></span>
-                                        <span className="w-0.5 h-1.5 bg-emerald-400 animate-pulse delay-75"></span>
-                                        <span className="w-0.5 h-3.5 bg-emerald-400 animate-pulse delay-150"></span>
-                                        <span className="w-0.5 h-2 bg-emerald-400 animate-pulse delay-100"></span>
+                                        <span className="w-0.5 h-3 bg-secondary-light animate-pulse"></span>
+                                        <span className="w-0.5 h-1.5 bg-secondary-light animate-pulse delay-75"></span>
+                                        <span className="w-0.5 h-3.5 bg-secondary-light animate-pulse delay-150"></span>
+                                        <span className="w-0.5 h-2 bg-secondary-light animate-pulse delay-100"></span>
                                     </div>
                                 </div>
                             ) : isAnalyzing ? (
@@ -1326,12 +1326,12 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                     MATCHING...
                                 </span>
                             ) : (
-                                <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-white/15 text-sky-200 border border-white/20">
                                     Auto-Detect Ready
                                 </span>
                             )}
                         </div>
-                        <p className="text-[11px] text-emerald-200/80 font-medium">
+                        <p className="text-[11px] text-blue-100 font-medium">
                             {isRecording && spokenArabicTranscript
                                 ? `🎙️ Hearing: "${spokenArabicTranscript.slice(-45)}"`
                                 : isRecording
@@ -1355,7 +1355,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                         className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all shadow-sm ${
                             isRecording
                                 ? 'bg-[#EF4444] hover:bg-red-600 text-white font-black shadow-lg shadow-red-500/30 ring-2 ring-red-400'
-                                : 'bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black'
+                                : 'bg-secondary hover:bg-secondary-light text-primary font-black'
                         } disabled:opacity-50`}
                     >
                         <span>{isRecording ? '● Finish & Check Recitation' : '▶ Start Reciting'}</span>
@@ -1367,7 +1367,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                             if (isPlaying) pauseAudio();
                             else if (verses.length > 0) playVerse(activeVerseKey || verses[0].verse_key);
                         }}
-                        className="px-3 py-2 bg-emerald-800/80 hover:bg-emerald-700 text-emerald-100 rounded-xl text-xs font-bold border border-emerald-600/40 flex items-center gap-1 transition-all"
+                        className="px-3 py-2 bg-white/15 hover:bg-primary text-white rounded-xl text-xs font-bold border border-white/25 flex items-center gap-1 transition-all"
                         title="Hear Sheikh Recitation"
                     >
                         <span>{isPlaying ? '⏸' : '🔊'}</span>
@@ -1382,7 +1382,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                             setPlaybackSpeed(spd);
                             audioRef.current.playbackRate = spd;
                         }}
-                        className="bg-emerald-800/80 text-emerald-100 text-xs font-bold rounded-xl px-2 py-2 border border-emerald-600/40 outline-none"
+                        className="bg-white/15 text-white text-xs font-bold rounded-xl px-2 py-2 border border-white/25 outline-none"
                     >
                         <option value={1.0}>1x</option>
                         <option value={1.25}>1.25x</option>
@@ -1393,15 +1393,15 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
             {/* ── Live Follow Active Bar (While Recording) ── */}
             {isRecording && (
-                <div className="bg-[#0B3B2B]/90 text-white px-4 py-2 rounded-xl text-xs font-bold mb-3 flex items-center justify-between border border-emerald-500/30">
+                <div className="bg-primary text-white px-4 py-2 rounded-xl text-xs font-bold mb-3 flex items-center justify-between border border-white/20">
                     <div className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                        <span className="text-emerald-300 uppercase tracking-wide text-[10px] font-black">● LIVE FOLLOW ACTIVE</span>
+                        <span className="w-2 h-2 rounded-full bg-secondary-light animate-ping"></span>
+                        <span className="text-sky-200 uppercase tracking-wide text-[10px] font-black">● LIVE FOLLOW ACTIVE</span>
                         <span className="text-white/80 font-medium text-[11px]">
                             {spokenArabicTranscript ? `Hearing: "${spokenArabicTranscript.slice(-35)}"` : 'Listening for your opening words to locate passage...'}
                         </span>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-900 rounded text-emerald-200 uppercase">
+                    <span className="text-[10px] font-bold px-2 py-0.5 bg-primary-dark rounded text-blue-100 uppercase">
                         Peek Page
                     </span>
                 </div>
@@ -1409,13 +1409,13 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
             {/* ── Recitation Accuracy Card (Exact Reference Design from Image 2) ── */}
             {evaluationResult && (
-                <div className="bg-white rounded-2xl p-4 border border-emerald-900/10 shadow-sm mb-3 animate-in fade-in">
+                <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-3 animate-in fade-in">
                     {/* Top Section: Square Percentage Badge + Surah Info + Stats Chips */}
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
                             {/* Score Square Badge (e.g. 78% or 100%) */}
                             <div className={`w-12 h-12 rounded-xl text-white font-black text-lg flex items-center justify-center shadow-xs ${
-                                evaluationResult.accuracy >= 80 ? 'bg-emerald-600' :
+                                evaluationResult.accuracy >= 80 ? 'bg-primary' :
                                 evaluationResult.accuracy >= 60 ? 'bg-amber-500' : 'bg-rose-500'
                             }`}>
                                 {evaluationResult.accuracy}%
@@ -1425,17 +1425,17 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                     <h3 className="font-extrabold text-sm sm:text-base text-slate-900">
                                         Surah {evaluationResult.surahTitle} ({evaluationResult.verseKey || evaluationResult.compareAyahNumber || '1'})
                                         {evaluationResult.ayatCount > 1 && (
-                                            <span className="ml-1.5 text-xs font-bold text-emerald-700">
+                                            <span className="ml-1.5 text-xs font-bold text-primary">
                                                 ({evaluationResult.ayatCount} ayat)
                                             </span>
                                         )}
                                     </h3>
                                     {evaluationResult.isAutoDetected ? (
-                                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-blue-50 text-primary border border-blue-200">
                                             ★ Auto-Detected
                                         </span>
                                     ) : (
-                                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-teal-100 text-teal-800 border border-teal-300">
+                                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-sky-50 text-sky-800 border border-sky-200">
                                             Target Verse
                                         </span>
                                     )}
@@ -1450,7 +1450,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                 {evaluationResult.noSpeechDetected && (
                                     <button
                                         onClick={() => startRecording(true)}
-                                        className="mt-2 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-[11px] font-bold shadow-xs touch-manipulation"
+                                        className="mt-2 px-3 py-1.5 bg-primary hover:bg-primary text-white rounded-xl text-[11px] font-bold shadow-xs touch-manipulation"
                                     >
                                         🎙️ Retry with Audio AI Mode
                                     </button>
@@ -1460,7 +1460,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
                         {/* Counts badges */}
                         <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-primary border border-blue-200">
                                 ✓ {evaluationResult.correct} Correct
                             </span>
                             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
@@ -1475,7 +1475,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     {/* Tajweed Rules Present in This Ayah (Nasal/Ghunnah, Izhar, Idgham, Iqlab, Ikhfa, Madd, Qalqalah) */}
                     {evaluationResult.tajweedRules && evaluationResult.tajweedRules.length > 0 && (
                         <div className="mt-3 pt-2.5 border-t border-gray-100">
-                            <div className="text-[10px] font-black uppercase tracking-wider text-emerald-900/70 mb-1.5">
+                            <div className="text-[10px] font-black uppercase tracking-wider text-slate-600 mb-1.5">
                                 🕌 Tajweed & Pronunciation Rules in This Ayah:
                             </div>
                             <div className="flex flex-wrap gap-1.5">
@@ -1487,7 +1487,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                     >
                                         <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: rule.color }}></span>
                                         <span>{rule.name}</span>
-                                        <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-100 text-emerald-900 font-extrabold">
+                                        <span className="text-[9px] px-1 py-0.2 rounded bg-blue-50 text-primary font-extrabold">
                                             {rule.harakat}
                                         </span>
                                     </span>
@@ -1521,7 +1521,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                                 <span className="font-bold text-rose-800">Makhraj: {m.makhrajHints[0]}</span>
                                             )}
                                             {m.tajweedTip && (
-                                                <span className="text-[10px] text-emerald-800 font-semibold">{m.tajweedTip}</span>
+                                                <span className="text-[10px] text-primary font-semibold">{m.tajweedTip}</span>
                                             )}
                                         </div>
                                     </button>
@@ -1559,7 +1559,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                         playVerse(activeVerseKey || verses[0].verse_key);
                                     }
                                 }}
-                                className="px-3.5 py-1.5 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition-all touch-manipulation"
+                                className="px-3.5 py-1.5 bg-primary hover:bg-primary-dark text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition-all touch-manipulation"
                             >
                                 <span>
                                     {isPlaying
@@ -1615,13 +1615,13 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             `}</style>
 
             {/* ── Madinah Mushaf Page View ── */}
-            <div className="bg-[#0B3B2B] text-white rounded-t-2xl px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold relative">
+            <div className="bg-gradient-to-r from-primary to-primary-dark text-white rounded-t-2xl px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold relative">
                 <div className="flex items-center gap-2 flex-wrap">
                     {/* Zoom Controls */}
-                    <div className="flex items-center gap-1 bg-emerald-900/60 px-2 py-1 rounded-lg border border-emerald-700/50 text-[11px]">
+                    <div className="flex items-center gap-1 bg-primary-dark/60 px-2 py-1 rounded-lg border border-white/20 text-[11px]">
                         <button
                             onClick={() => setZoomLevel(z => Math.max(80, z - 10))}
-                            className="px-1 hover:text-emerald-300 touch-manipulation"
+                            className="px-1 hover:text-sky-200 touch-manipulation"
                             title="Zoom Out"
                         >
                             −
@@ -1629,7 +1629,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                         <span className="font-mono">{zoomLevel}%</span>
                         <button
                             onClick={() => setZoomLevel(z => Math.min(140, z + 10))}
-                            className="px-1 hover:text-emerald-300 touch-manipulation"
+                            className="px-1 hover:text-sky-200 touch-manipulation"
                             title="Zoom In"
                         >
                             +
@@ -1642,7 +1642,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                         className={`px-2.5 py-1 rounded-lg text-[10px] font-black border transition-all touch-manipulation ${
                             tajweedEnabled
                                 ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-xs'
-                                : 'bg-emerald-900/60 text-emerald-200 border-emerald-700/50'
+                                : 'bg-primary-dark/60 text-blue-100 border-white/20'
                         }`}
                     >
                         ★ Tajweed: {tajweedEnabled ? 'Included' : 'Off'}
@@ -1652,14 +1652,14 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     <div className="relative">
                         <button
                             onClick={() => setShowColorGuide(prev => !prev)}
-                            className="px-2.5 py-1 bg-emerald-900/70 hover:bg-emerald-800 text-emerald-100 border border-emerald-700/60 rounded-lg text-[10px] flex items-center gap-1 touch-manipulation"
+                            className="px-2.5 py-1 bg-primary-dark/70 hover:bg-primary text-white border border-white/25 rounded-lg text-[10px] flex items-center gap-1 touch-manipulation"
                         >
                             <span>🎨 Color Guide</span>
                             <span>▾</span>
                         </button>
                         {showColorGuide && (
-                            <div className="absolute left-0 top-full mt-1.5 w-60 bg-white text-slate-900 rounded-xl shadow-xl border border-emerald-900/15 p-3 z-30 text-[11px] space-y-1.5">
-                                <div className="font-black text-emerald-950 border-b border-gray-100 pb-1">Tajweed Color Key</div>
+                            <div className="absolute left-0 top-full mt-1.5 w-60 bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 p-3 z-30 text-[11px] space-y-1.5">
+                                <div className="font-black text-primary border-b border-gray-100 pb-1">Tajweed Color Key</div>
                                 <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-[#dc2626]"></span><span><b>Red:</b> Madd (Elongation)</span></div>
                                 <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-[#16a34a]"></span><span><b>Green:</b> Ghunnah / Ikhfa / Idgham</span></div>
                                 <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-[#0284c7]"></span><span><b>Blue:</b> Qalqalah (Echoing)</span></div>
@@ -1670,7 +1670,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
                     {/* Legend Chips */}
                     <div className="hidden lg:flex items-center gap-2 text-[10px]">
-                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400"></span> Correct</span>
+                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-secondary-light"></span> Correct</span>
                         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-500"></span> Mistake</span>
                         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-purple-400"></span> Skipped</span>
                         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400"></span> Repeated</span>
@@ -1679,14 +1679,14 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
                 <div className="flex items-center gap-2 flex-wrap">
                     {/* Translation Toggle & Selector */}
-                    <div className="flex items-center gap-1 bg-emerald-900/60 p-0.5 rounded-xl border border-emerald-700/50">
+                    <div className="flex items-center gap-1 bg-primary-dark/60 p-0.5 rounded-xl border border-white/20">
                         <button
                             onClick={() => {
                                 const next = !showTranslation;
                                 setShowTranslation(next);
                                 broadcastSync({ showTranslation: next });
                             }}
-                            className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase transition-all touch-manipulation ${showTranslation ? 'bg-emerald-500 text-emerald-950' : 'text-emerald-200'}`}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase transition-all touch-manipulation ${showTranslation ? 'bg-secondary text-primary' : 'text-blue-100'}`}
                         >
                             Meaning: {showTranslation ? 'ON' : 'OFF'}
                         </button>
@@ -1698,7 +1698,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                     setSelectedTranslationId(tid);
                                     broadcastSync({ selectedTranslationId: tid });
                                 }}
-                                className="bg-transparent text-[10px] font-bold text-emerald-100 outline-none px-1"
+                                className="bg-transparent text-[10px] font-bold text-white outline-none px-1"
                             >
                                 {TRANSLATIONS.map(t => (
                                     <option key={t.id} value={t.id} className="text-gray-900">{t.name}</option>
@@ -1708,7 +1708,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     </div>
 
                     {/* Page Navigator */}
-                    <div className="flex items-center gap-1 bg-emerald-900/60 px-2 py-1 rounded-xl border border-emerald-700/50">
+                    <div className="flex items-center gap-1 bg-primary-dark/60 px-2 py-1 rounded-xl border border-white/20">
                         <button
                             onClick={() => {
                                 if (currentPage > 1) {
@@ -1718,7 +1718,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                 }
                             }}
                             disabled={currentPage === 1}
-                            className="px-1.5 hover:text-emerald-300 disabled:opacity-30 touch-manipulation"
+                            className="px-1.5 hover:text-sky-200 disabled:opacity-30 touch-manipulation"
                         >
                             ◀
                         </button>
@@ -1732,7 +1732,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                 }
                             }}
                             disabled={currentPage === 604}
-                            className="px-1.5 hover:text-emerald-300 disabled:opacity-30 touch-manipulation"
+                            className="px-1.5 hover:text-sky-200 disabled:opacity-30 touch-manipulation"
                         >
                             ▶
                         </button>
@@ -1747,15 +1747,15 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
                 {loading ? (
                     <div className="flex flex-col items-center justify-center py-28 gap-3">
-                        <div className="w-12 h-12 border-4 border-emerald-800/20 border-t-emerald-800 rounded-full animate-spin"></div>
-                        <div className="text-emerald-900 font-extrabold uppercase tracking-widest text-xs">
+                        <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
+                        <div className="text-primary font-extrabold uppercase tracking-widest text-xs">
                             Loading Madinah Mushaf Page {currentPage}...
                         </div>
                     </div>
                 ) : (
                     <div>
                         {/* Page Top Header Bar (Surahs on this page + Juz) */}
-                        <div className="relative mb-4 flex items-center justify-between px-3 sm:px-6 py-1.5 border-b border-[#12583F]/30 text-xs sm:text-sm font-bold text-emerald-900">
+                        <div className="relative mb-4 flex items-center justify-between px-3 sm:px-6 py-1.5 border-b border-[#12583F]/30 text-xs sm:text-sm font-bold text-primary">
                             <span>الجزء {Math.ceil(currentPage / 20)}</span>
                             <span>سورة {currentSurahObj?.name_arabic || 'القرآن'}</span>
                         </div>
@@ -1785,13 +1785,13 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                                 <div className="inline-block bg-[#FAF7EE] border-2 border-[#12583F] px-6 sm:px-14 py-1 rounded-lg shadow-xs relative mb-3">
                                                     <span className="absolute -left-2 top-1/2 -translate-y-1/2 text-[#12583F] text-xs">❖</span>
                                                     <span className="absolute -right-2 top-1/2 -translate-y-1/2 text-[#12583F] text-xs">❖</span>
-                                                    <div className="text-xs sm:text-sm font-bold text-emerald-900 tracking-wider">
+                                                    <div className="text-xs sm:text-sm font-bold text-primary tracking-wider">
                                                         سورة {vSurahObj?.name_arabic || currentSurahObj?.name_arabic || ''}
                                                     </div>
                                                 </div>
                                                 {vSurahId !== 9 && vSurahId !== 1 && (
                                                     <div className="mb-3">
-                                                        <span className="font-arabic text-xl sm:text-3xl text-emerald-950">
+                                                        <span className="font-arabic text-xl sm:text-3xl text-primary">
                                                             بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
                                                         </span>
                                                     </div>
@@ -1817,10 +1817,10 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                             }}
                                             className={`inline-block mx-0.5 sm:mx-1 px-1.5 rounded-xl cursor-pointer transition-all duration-200 relative touch-manipulation ${
                                                 isDetected
-                                                    ? 'bg-emerald-100/55 ring-2 ring-emerald-500 rounded-2xl shadow-xs opacity-100'
+                                                    ? 'bg-blue-50/55 ring-2 ring-secondary rounded-2xl shadow-xs opacity-100'
                                                     : hasActiveFocus
-                                                    ? 'opacity-50 hover:opacity-100 hover:bg-emerald-50/40'
-                                                    : 'opacity-100 hover:bg-emerald-50/50'
+                                                    ? 'opacity-50 hover:opacity-100 hover:bg-blue-50/40'
+                                                    : 'opacity-100 hover:bg-blue-50/60'
                                             } ${isBlurred ? 'blur-xs select-none opacity-60' : ''}`}
                                             title={`Ayah ${v.verse_key} (Click to listen)`}
                                         >
@@ -1864,7 +1864,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
                                                 let highlightClass = 'text-slate-900';
                                                 if (wordStatus === 'correct') {
-                                                    highlightClass = 'bg-[#DCFCE7] text-emerald-950 font-bold px-1.5 py-0.5 rounded-lg shadow-2xs';
+                                                    highlightClass = 'bg-[#DCFCE7] text-primary font-bold px-1.5 py-0.5 rounded-lg shadow-2xs';
                                                 }
 
                                                 return (
@@ -1878,7 +1878,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                             })}
 
                                             {/* Numbered Ayah Rosette ۝ */}
-                                            <span className="inline-flex items-center justify-center w-6 h-6 sm:w-8 sm:h-8 rounded-full border-2 border-emerald-800/40 text-[10px] sm:text-xs font-bold text-emerald-900 bg-amber-50/90 mx-1 align-middle shadow-2xs font-sans">
+                                            <span className="inline-flex items-center justify-center w-6 h-6 sm:w-8 sm:h-8 rounded-full border-2 border-primary/30 text-[10px] sm:text-xs font-bold text-primary bg-blue-50 mx-1 align-middle shadow-2xs font-sans">
                                                 {ayahNumber}
                                             </span>
                                         </span>
@@ -1886,10 +1886,10 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                         {/* Inline Translation Display */}
                                         {showTranslation && v.translations && v.translations[0] && (
                                             <div
-                                                className="my-3 p-2.5 bg-white/90 border-l-4 border-emerald-700 rounded-r-xl text-left text-xs sm:text-sm text-gray-800 leading-relaxed font-sans shadow-2xs"
+                                                className="my-3 p-2.5 bg-white/90 border-l-4 border-primary rounded-r-xl text-left text-xs sm:text-sm text-gray-800 leading-relaxed font-sans shadow-2xs"
                                                 style={{ direction: 'ltr' }}
                                             >
-                                                <div className="text-[10px] font-black uppercase text-emerald-800 mb-0.5">
+                                                <div className="text-[10px] font-black uppercase text-primary mb-0.5">
                                                     Verse {v.verse_key} Translation:
                                                 </div>
                                                 <div dangerouslySetInnerHTML={{ __html: v.translations[0].text }} />
@@ -1909,7 +1909,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
 
                         {/* Bottom Page Number in Arabic Numerals */}
                         <div className="text-center mt-6">
-                            <div className="inline-block border border-[#12583F] px-4 py-0.5 rounded text-xs font-bold text-emerald-950 bg-white/70">
+                            <div className="inline-block border border-[#12583F] px-4 py-0.5 rounded text-xs font-bold text-primary bg-white/70">
                                 {currentPage}
                             </div>
                         </div>
@@ -1918,10 +1918,10 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             </div>
 
             {/* ── Bottom Controls & Legend ── */}
-            <div className="bg-white/80 rounded-b-2xl p-3 border-t border-emerald-900/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="bg-white/80 rounded-b-2xl p-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-3 text-[11px] font-medium text-gray-700">
-                    <span className="flex items-center gap-1 font-bold text-emerald-700">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Correct
+                    <span className="flex items-center gap-1 font-bold text-primary">
+                        <span className="w-2 h-2 rounded-full bg-secondary"></span> Correct
                     </span>
                     <span className="flex items-center gap-1 font-bold text-rose-700">
                         <span className="w-2 h-2 rounded-full bg-rose-500"></span> Mistake (Red Badge)
@@ -1940,7 +1940,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                 <div className="flex items-center gap-2">
                     <button
                         onClick={() => handleClearAndReciteAgain(false)}
-                        className="px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl font-bold text-xs transition-all flex items-center gap-1.5 shadow-xs touch-manipulation"
+                        className="px-3.5 py-2 bg-primary hover:bg-primary-dark text-white rounded-xl font-bold text-xs transition-all flex items-center gap-1.5 shadow-xs touch-manipulation"
                     >
                         <span>🔄 Clear & Recite Again</span>
                     </button>
@@ -1948,9 +1948,9 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             </div>
 
             {/* ── Recurring Stumbles (Tap to load in Mushaf) ── */}
-            <div className="bg-white/80 rounded-2xl p-3.5 border border-emerald-900/10 shadow-xs mt-3">
+            <div className="bg-white/80 rounded-2xl p-3.5 border border-slate-200 shadow-xs mt-3">
                 <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-1.5 text-xs font-black text-emerald-950">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-primary">
                         <span className="text-rose-600">⚠</span>
                         <span>Recurring Stumbles (Tap to load in Mushaf)</span>
                     </div>
@@ -1975,9 +1975,9 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
             </div>
 
             {/* ── Recent Hidayah AI Sessions ── */}
-            <div className="bg-white/90 rounded-2xl p-3.5 border border-emerald-900/10 shadow-xs mt-3">
+            <div className="bg-white/90 rounded-2xl p-3.5 border border-slate-200 shadow-xs mt-3">
                 <div className="flex items-center justify-between mb-2.5">
-                    <div className="flex items-center gap-1.5 text-xs font-black text-emerald-950">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-primary">
                         <span>🕒</span>
                         <span>Recent Hidayah AI Sessions</span>
                     </div>
@@ -1988,11 +1988,11 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                     {recentSessions.map((session) => (
                         <div
                             key={session.id}
-                            className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-slate-50/80 hover:bg-emerald-50/50 rounded-xl border border-gray-200 transition-all text-xs"
+                            className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-slate-50/80 hover:bg-blue-50/60 rounded-xl border border-gray-200 transition-all text-xs"
                         >
                             <div className="flex items-center gap-2.5">
                                 <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${
-                                    session.accuracy >= 80 ? 'bg-emerald-100 text-emerald-800' :
+                                    session.accuracy >= 80 ? 'bg-blue-50 text-primary' :
                                     session.accuracy >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'
                                 }`}>
                                     {session.accuracy}%
@@ -2034,7 +2034,7 @@ const QuranMushaf = ({ onClose, onSyncState, syncedState, isTutor = false }) => 
                                         broadcastSync({ page: session.page, surah: session.surahId, activeVerseKey: `${session.surahId}:${firstAyah}` });
                                         startRecording();
                                     }}
-                                    className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 shadow-2xs"
+                                    className="px-2.5 py-1 bg-primary hover:bg-primary text-white rounded-lg text-[11px] font-bold flex items-center gap-1 shadow-2xs"
                                 >
                                     🔁 Re-drill
                                 </button>

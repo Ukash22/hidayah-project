@@ -186,7 +186,7 @@ export default function BookingModal({
                     <div>
                         <h3 className="text-lg font-bold text-primary leading-tight">{tutor.full_name}</h3>
                         <p className="text-sm text-slate-500 mt-0.5">
-                            {formatPrice(tutor.hourly_rate)}/hr · <span className="text-xs text-slate-400">{timezone}</span>
+                            {formatPrice(tutor.hourly_rate)}/hr · <span className="text-xs text-slate-600">{timezone}</span>
                             {tutor.subjects_to_teach && (
                                 <> · {tutor.subjects_to_teach.split(',')[0]?.trim()}</>
                             )}
@@ -209,13 +209,13 @@ export default function BookingModal({
                         <div className="space-y-1.5">
                             <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 block">Academic Program</label>
                             <select
-                                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-[11px] font-semibold text-white uppercase outline-none focus:border-emerald-500 transition-all appearance-none"
+                                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-[11px] font-semibold text-slate-900 uppercase outline-none focus:border-emerald-500 transition-all appearance-none"
                                 onChange={e => onUpdateField(tutor.id, 'subject', e.target.value)}
                                 value={bookingData.subject}
                             >
-                                <option value="" className="bg-slate-900">Select Subject</option>
+                                <option value="" className="bg-white">Select Subject</option>
                                 {tutor.subjects_to_teach?.split(',').map(s => (
-                                    <option key={s} value={s.trim()} className="bg-slate-900">{s.trim()}</option>
+                                    <option key={s} value={s.trim()} className="bg-white">{s.trim()}</option>
                                 ))}
                             </select>
                         </div>
@@ -225,55 +225,55 @@ export default function BookingModal({
                             <div className="space-y-1.5">
                                 <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 block">Learning Level</label>
                                 <select
-                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-[11px] font-semibold text-white uppercase outline-none focus:border-emerald-500 transition-all appearance-none"
+                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-[11px] font-semibold text-slate-900 uppercase outline-none focus:border-emerald-500 transition-all appearance-none"
                                     onChange={e => onUpdateField(tutor.id, 'learning_level', e.target.value)}
                                     value={bookingData.learning_level}
                                 >
-                                    <option value="Primary School" className="bg-slate-900">Primary School</option>
-                                    <option value="Secondary" className="bg-slate-900">Secondary</option>
-                                    <option value="Junior WAEC" className="bg-slate-900">Junior WAEC (BECE)</option>
-                                    <option value="JAMB" className="bg-slate-900">JAMB</option>
-                                    <option value="WAEC" className="bg-slate-900">WAEC</option>
-                                    <option value="NECO" className="bg-slate-900">NECO</option>
+                                    <option value="Primary School" className="bg-white">Primary School</option>
+                                    <option value="Secondary" className="bg-white">Secondary</option>
+                                    <option value="Junior WAEC" className="bg-white">Junior WAEC (BECE)</option>
+                                    <option value="JAMB" className="bg-white">JAMB</option>
+                                    <option value="WAEC" className="bg-white">WAEC</option>
+                                    <option value="NECO" className="bg-white">NECO</option>
                                 </select>
                             </div>
 
                             <div className="space-y-1.5">
                                 <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 block">Class Structure</label>
                                 <select
-                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-[11px] font-semibold text-white uppercase outline-none focus:border-emerald-500 transition-all appearance-none"
+                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-[11px] font-semibold text-slate-900 uppercase outline-none focus:border-emerald-500 transition-all appearance-none"
                                     onChange={e => handleStructureChange(e.target.value)}
                                     value={structure}
                                 >
-                                    <option value="One-on-One" className="bg-slate-900">One-on-One (Private)</option>
-                                    <option value="FAMILY_SHARED" className="bg-slate-900">Family Plan (Learn Together — Sibling Discount)</option>
-                                    <option value="FAMILY_BUNDLE" className="bg-slate-900">Family Plan (Separate 1-on-1s — Bundle Discount)</option>
-                                    <option value="Group" className="bg-slate-900">Group Class</option>
+                                    <option value="One-on-One" className="bg-white">One-on-One (Private)</option>
+                                    <option value="FAMILY_SHARED" className="bg-white">Family Plan (Learn Together — Sibling Discount)</option>
+                                    <option value="FAMILY_BUNDLE" className="bg-white">Family Plan (Separate 1-on-1s — Bundle Discount)</option>
+                                    <option value="Group" className="bg-white">Group Class</option>
                                 </select>
                             </div>
                         </div>
 
                         {/* Family Configuration Box */}
                         {isFamily && (
-                            <div className="bg-gradient-to-br from-emerald-950/40 to-slate-900 border border-emerald-500/30 rounded-2xl p-4 space-y-3">
+                            <div className="bg-gradient-to-br from-emerald-950/40 to-slate-900 border border-primary/20 rounded-2xl p-4 space-y-3">
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-2">
-                                        <Users size={16} className="text-emerald-400" />
-                                        <span className="text-xs font-bold text-white uppercase tracking-wider">
+                                        <Users size={16} className="text-primary" />
+                                        <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                                             {isFamilyShared ? 'Family Shared Cohort' : 'Family Sibling Bundle'}
                                         </span>
                                     </div>
-                                    <span className="text-[10px] font-bold text-emerald-300 bg-emerald-500/20 px-2.5 py-0.5 rounded-full border border-emerald-500/30">
+                                    <span className="text-[10px] font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-full border border-primary/20">
                                         Save up to {isFamilyShared ? '55%' : '20%'}
                                     </span>
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 block">
+                                    <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 block">
                                         Number of Family Members (Siblings)
                                     </label>
                                     <select
-                                        className="w-full bg-slate-800 border border-emerald-500/30 rounded-xl px-4 py-2.5 text-xs font-bold text-white uppercase outline-none focus:border-emerald-500 transition-all"
+                                        className="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-900 uppercase outline-none focus:border-emerald-500 transition-all"
                                         value={familyCount}
                                         onChange={e => onUpdateField(tutor.id, 'student_count', parseInt(e.target.value))}
                                     >
@@ -286,8 +286,8 @@ export default function BookingModal({
 
                                 {/* Registered children tagging if available */}
                                 {children.length > 0 && (
-                                    <div className="space-y-1.5 pt-2 border-t border-white/5">
-                                        <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 block">
+                                    <div className="space-y-1.5 pt-2 border-t border-slate-200">
+                                        <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 block">
                                             Attach Registered Children (Optional)
                                         </label>
                                         <div className="grid grid-cols-2 gap-2">
@@ -299,12 +299,12 @@ export default function BookingModal({
                                                         type="button"
                                                         key={childId}
                                                         onClick={() => toggleChildSelection(childId)}
-                                                        className={`flex items-center gap-2 p-2.5 rounded-xl border transition-all text-left ${isSelected ? 'border-emerald-500 bg-emerald-500/15' : 'border-white/10 bg-white/5 hover:border-white/20'}`}
+                                                        className={`flex items-center gap-2 p-2.5 rounded-xl border transition-all text-left ${isSelected ? 'border-primary bg-primary/10' : 'border-slate-200 bg-white hover:border-primary/40'}`}
                                                     >
-                                                        <div className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] ${isSelected ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-white/20'}`}>
+                                                        <div className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] ${isSelected ? 'border-primary bg-primary text-white' : 'border-slate-300'}`}>
                                                             {isSelected && '✓'}
                                                         </div>
-                                                        <span className="text-[11px] font-bold text-white truncate">
+                                                        <span className="text-[11px] font-bold text-slate-900 truncate">
                                                             {child.full_name || child.user_full_name || `Child #${childId}`}
                                                         </span>
                                                     </button>
@@ -314,8 +314,8 @@ export default function BookingModal({
                                     </div>
                                 )}
 
-                                <p className="text-[10px] text-slate-400 flex items-center gap-1.5 pt-1">
-                                    <Info size={12} className="text-emerald-400 shrink-0" />
+                                <p className="text-[10px] text-slate-600 flex items-center gap-1.5 pt-1">
+                                    <Info size={12} className="text-primary shrink-0" />
                                     {isFamilyShared
                                         ? 'All siblings join the same virtual classroom session simultaneously.'
                                         : 'Each sibling receives separate private 1-on-1 tutoring sessions with volume discounts.'}
@@ -328,18 +328,18 @@ export default function BookingModal({
                             <div className="space-y-1.5">
                                 <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 block">Duration / Session</label>
                                 <select
-                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-[11px] font-semibold text-white uppercase outline-none focus:border-emerald-500 transition-all appearance-none"
+                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-[11px] font-semibold text-slate-900 uppercase outline-none focus:border-emerald-500 transition-all appearance-none"
                                     onChange={e => onUpdateField(tutor.id, 'hours_per_session', parseFloat(e.target.value))}
                                     value={bookingData.hours_per_session}
                                 >
-                                    <option value="0.5" className="bg-slate-900">30 Minutes</option>
-                                    <option value="1" className="bg-slate-900">1.0 Hour</option>
-                                    <option value="1.5" className="bg-slate-900">1.5 Hours</option>
-                                    <option value="2" className="bg-slate-900">2.0 Hours</option>
-                                    <option value="2.5" className="bg-slate-900">2.5 Hours</option>
-                                    <option value="3" className="bg-slate-900">3.0 Hours</option>
-                                    <option value="4" className="bg-slate-900">4.0 Hours</option>
-                                    <option value="5" className="bg-slate-900">5.0 Hours</option>
+                                    <option value="0.5" className="bg-white">30 Minutes</option>
+                                    <option value="1" className="bg-white">1.0 Hour</option>
+                                    <option value="1.5" className="bg-white">1.5 Hours</option>
+                                    <option value="2" className="bg-white">2.0 Hours</option>
+                                    <option value="2.5" className="bg-white">2.5 Hours</option>
+                                    <option value="3" className="bg-white">3.0 Hours</option>
+                                    <option value="4" className="bg-white">4.0 Hours</option>
+                                    <option value="5" className="bg-white">5.0 Hours</option>
                                 </select>
                             </div>
                             <div className="space-y-1.5">
@@ -348,7 +348,7 @@ export default function BookingModal({
                                     <Calendar size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
                                     <input
                                         type="date"
-                                        className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-3 py-3 text-[11px] font-semibold text-white uppercase outline-none focus:border-emerald-500 transition-all"
+                                        className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-3 py-3 text-[11px] font-semibold text-slate-900 uppercase outline-none focus:border-emerald-500 transition-all"
                                         min={minDate}
                                         onChange={e => onUpdateField(tutor.id, 'preferred_start_date', e.target.value)}
                                         value={bookingData.preferred_start_date}
@@ -363,13 +363,13 @@ export default function BookingModal({
                                 <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Weekly Schedule</label>
                                 <button
                                     onClick={() => onAddSlot(tutor.id)}
-                                    className="text-[11px] font-semibold uppercase text-emerald-500 hover:text-emerald-400 transition-colors"
+                                    className="text-[11px] font-semibold uppercase text-emerald-500 hover:text-primary transition-colors"
                                 >
                                     + Add Day
                                 </button>
                             </div>
                             {bookingData.schedule.map((slot, index) => (
-                                <div key={index} className="bg-white/5 border border-white/5 p-4 rounded-2xl space-y-3">
+                                <div key={index} className="bg-white/5 border border-slate-200 p-4 rounded-2xl space-y-3">
                                     <div className="flex justify-between items-center">
                                         <span className="text-[11px] font-semibold text-emerald-500 uppercase tracking-wide">Slot {index + 1}</span>
                                         {bookingData.schedule.length > 1 && (
@@ -399,12 +399,12 @@ export default function BookingModal({
                                                 })()}
                                             </div>
                                             <select
-                                                className="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-3 text-[11px] font-bold text-white uppercase outline-none focus:border-emerald-500 transition-all appearance-none"
+                                                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-[11px] font-bold text-slate-900 uppercase outline-none focus:border-emerald-500 transition-all appearance-none"
                                                 value={slot.day}
                                                 onChange={e => onUpdateSlot(tutor.id, index, 'day', e.target.value)}
                                             >
-                                                <option value="" className="bg-slate-900">Choose Day</option>
-                                                {DAYS.map(d => <option key={d} value={d.toUpperCase()} className="bg-slate-900">{d}</option>)}
+                                                <option value="" className="bg-white">Choose Day</option>
+                                                {DAYS.map(d => <option key={d} value={d.toUpperCase()} className="bg-white">{d}</option>)}
                                             </select>
                                         </div>
                                         <div className="grid grid-cols-2 gap-2">
@@ -412,7 +412,7 @@ export default function BookingModal({
                                                 <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 block px-1">From</label>
                                                 <input
                                                     type="time"
-                                                    className="w-full bg-slate-800 border border-white/10 rounded-xl px-3 py-3 text-[11px] font-bold text-white outline-none focus:border-emerald-500 transition-all"
+                                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-3 text-[11px] font-bold text-white outline-none focus:border-emerald-500 transition-all"
                                                     value={(slot.time || '').split('-')[0] || ''}
                                                     onChange={e => {
                                                         const startTime = e.target.value;
@@ -425,7 +425,7 @@ export default function BookingModal({
                                                 <label className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 block px-1">To (auto)</label>
                                                 <input
                                                     type="time"
-                                                    className="w-full bg-slate-800/50 border border-white/5 rounded-xl px-3 py-3 text-[11px] font-bold text-slate-600 outline-none cursor-not-allowed"
+                                                    className="w-full bg-slate-800/50 border border-slate-200 rounded-xl px-3 py-3 text-[11px] font-bold text-slate-600 outline-none cursor-not-allowed"
                                                     value={(slot.time || '').split('-')[1] || ''}
                                                     readOnly
                                                     title="Auto-calculated from duration"
@@ -439,24 +439,24 @@ export default function BookingModal({
 
                         {/* Tuition summary */}
                         {selectedDays > 0 && hours > 0 && (
-                            <div className="pt-4 border-t border-white/5 flex items-end justify-between">
+                            <div className="pt-4 border-t border-slate-200 flex items-end justify-between">
                                 <div>
                                     <p className="text-[10px] font-semibold uppercase text-slate-500 mb-1">
                                         {pricingCalculation.label}
                                     </p>
                                     {pricingCalculation.isFamily ? (
                                         <div className="space-y-0.5">
-                                            <p className="text-[10px] text-slate-400">
+                                            <p className="text-[10px] text-slate-600">
                                                 {familyCount} Siblings · {selectedDays} days/wk × 4 weeks ({selectedDays * 4} sessions)
                                             </p>
                                             <div className="flex items-center gap-1.5 pt-0.5">
-                                                <span className="text-[9px] font-bold text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                                                <span className="text-[9px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full border border-primary/20">
                                                     Save {pricingCalculation.discountPercent}% (-₦{pricingCalculation.discountAmount.toLocaleString()})
                                                 </span>
                                             </div>
                                         </div>
                                     ) : (
-                                        <p className="text-[10px] text-slate-400">
+                                        <p className="text-[10px] text-slate-600">
                                             ₦{rate.toLocaleString()} × {hours}h × {selectedDays} days × 4 wks
                                         </p>
                                     )}
@@ -471,7 +471,7 @@ export default function BookingModal({
                                     <p className="text-2xl font-bold text-white">
                                         ₦{pricingCalculation.finalTotal.toLocaleString()}
                                     </p>
-                                    <p className="text-[9px] font-bold text-emerald-400 uppercase tracking-widest">
+                                    <p className="text-[9px] font-bold text-primary uppercase tracking-widest">
                                         / month
                                     </p>
                                 </div>
@@ -481,11 +481,11 @@ export default function BookingModal({
                 </div>
 
                 {/* Sticky footer with submit */}
-                <div className="p-6 border-t border-white/5">
+                <div className="p-6 border-t border-slate-200">
                     <button
                         onClick={handleFormSubmit}
                         disabled={requesting || selectedDays === 0}
-                        className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white py-4 rounded-xl font-bold text-xs uppercase tracking-[0.3em] shadow-xl shadow-emerald-500/10 active:scale-95 transition-all flex items-center justify-center gap-3"
+                        className="w-full bg-primary hover:bg-primary-dark disabled:opacity-50 text-white py-4 rounded-xl font-bold text-xs uppercase tracking-[0.3em] shadow-xl shadow-primary/20 active:scale-95 transition-all flex items-center justify-center gap-3"
                     >
                         {requesting ? 'Sending Request…' : (
                             isFamily

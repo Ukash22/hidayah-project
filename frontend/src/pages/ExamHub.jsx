@@ -82,7 +82,7 @@ const ExamHub = () => {
                         <div className="flex flex-col sm:flex-row gap-3 justify-center">
                             <button
                                 onClick={() => navigate('/payment')}
-                                className="bg-emerald-600 hover:bg-emerald-500 text-white px-8 py-3 rounded-xl font-bold text-sm uppercase tracking-wide transition-all active:scale-95 shadow-lg shadow-emerald-600/20"
+                                className="bg-primary hover:bg-primary-dark text-white px-8 py-3 rounded-xl font-bold text-sm uppercase tracking-wide transition-all active:scale-95 shadow-lg shadow-primary/20"
                             >
                                 Top Up Wallet →
                             </button>
@@ -159,7 +159,7 @@ const ExamHub = () => {
                                         </label>
                                         <div className="flex flex-wrap gap-1.5 mb-3">
                                             {jambSelection.map(s => (
-                                                <span key={s} className="px-2.5 py-1 bg-emerald-600 text-white text-[10px] font-bold rounded-full flex items-center gap-1.5">
+                                                <span key={s} className="px-2.5 py-1 bg-primary text-white text-[10px] font-bold rounded-full flex items-center gap-1.5">
                                                     {s}
                                                     {s !== 'English Language' && (
                                                         <button onClick={() => toggleSubject(s)} className="hover:text-red-200 leading-none">×</button>
@@ -188,7 +188,7 @@ const ExamHub = () => {
                                     <button
                                         disabled={jambSelection.length < 4}
                                         onClick={handleStartJAMB}
-                                        className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl font-bold text-xs uppercase tracking-wide transition-all shadow-md shadow-emerald-600/20"
+                                        className="w-full py-3 bg-primary hover:bg-primary-dark disabled:opacity-50 text-white rounded-xl font-bold text-xs uppercase tracking-wide transition-all shadow-md shadow-primary/20"
                                     >
                                         Launch Full JAMB Simulation 🚀
                                     </button>
@@ -225,7 +225,7 @@ const ExamHub = () => {
                                     </div>
                                     <Link
                                         to={`/exam/practice/${exam.id}`}
-                                        className="w-full inline-block text-center py-2.5 bg-slate-900 hover:bg-emerald-600 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors"
+                                        className="w-full inline-block text-center py-2.5 bg-slate-900 hover:bg-primary text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors"
                                     >
                                         Start Practice
                                     </Link>
