@@ -380,7 +380,7 @@ export default function Register() {
                                     Continue <ArrowRight size={16} />
                                 </button>
                             ) : (
-                                <button type="submit" disabled={loading} className="flex-[2] bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white py-4 rounded-2xl font-bold text-sm uppercase tracking-widest shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2">
+                                <button type="submit" disabled={loading} className="flex-[2] bg-primary hover:bg-primary-dark disabled:opacity-50 text-white py-4 rounded-2xl font-bold text-sm uppercase tracking-widest shadow-lg shadow-primary/20 transition-all flex items-center justify-center gap-2">
                                     {loading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <><CheckCircle2 size={16} /> Complete Enrolment</>}
                                 </button>
                             )}

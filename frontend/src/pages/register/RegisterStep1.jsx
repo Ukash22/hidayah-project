@@ -113,22 +113,22 @@ export default function RegisterStep1({ account, setAccount, showPass, setShowPa
                             onClick={() => setCurrency('NGN')}
                             className={`py-3.5 px-3 rounded-2xl text-xs font-bold border transition-all ${
                                 currency === 'NGN'
-                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-emerald-400'
+                                    ? 'bg-primary text-white border-primary shadow-sm'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-primary/40'
                             }`}
                         >
-                            🇳🇬 Naira (₦)
+                            Nigeria (₦ NGN)
                         </button>
                         <button
                             type="button"
                             onClick={() => setCurrency('USD')}
                             className={`py-3.5 px-3 rounded-2xl text-xs font-bold border transition-all ${
                                 currency === 'USD'
-                                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-indigo-400'
+                                    ? 'bg-secondary text-white border-secondary shadow-sm'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-secondary/40'
                             }`}
                         >
-                            🌍 Dollars ($)
+                            International ($ USD)
                         </button>
                     </div>
                 </Field>

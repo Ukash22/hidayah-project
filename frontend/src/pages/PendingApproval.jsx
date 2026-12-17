@@ -61,7 +61,7 @@ const PendingApproval = () => {
                                     href={tutorProfile.interview_link}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-2 px-8 py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest shadow-lg shadow-emerald-600/30 hover:scale-[1.02] active:scale-95 transition-all"
+                                    className="inline-flex items-center gap-2 px-8 py-4 bg-primary hover:bg-primary-dark text-white rounded-xl font-bold text-xs uppercase tracking-widest shadow-lg shadow-primary/30 hover:scale-[1.02] active:scale-95 transition-all"
                                 >
                                     <span>Join Interview Meeting</span>
                                     <span>↗</span>

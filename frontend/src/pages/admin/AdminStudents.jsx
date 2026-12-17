@@ -174,7 +174,7 @@ export default function AdminStudents() {
                         </button>
                         <button
                             onClick={() => setShowUserModal(true)}
-                            className="px-4 py-2 bg-emerald-500 text-white text-[11px] font-semibold uppercase tracking-wide rounded-xl hover:bg-emerald-600 transition-colors shadow-lg shadow-emerald-500/20"
+                            className="px-4 py-2 bg-primary text-white text-[11px] font-semibold uppercase tracking-wide rounded-xl hover:bg-primary-dark transition-colors shadow-lg shadow-primary/20"
                         >
                             + Add Student
                         </button>
@@ -380,7 +380,7 @@ export default function AdminStudents() {
                             </div>
                             <div className="flex gap-3 pt-4">
                                 <button type="button" onClick={() => setShowUserModal(false)} className="flex-1 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800">Cancel</button>
-                                <button type="submit" disabled={saving} className="flex-1 py-3 rounded-xl bg-emerald-500 text-white text-sm font-bold uppercase hover:bg-emerald-600 transition-colors disabled:opacity-50">
+                                <button type="submit" disabled={saving} className="flex-1 py-3 rounded-xl bg-primary text-white text-sm font-bold uppercase hover:bg-primary-dark transition-colors disabled:opacity-50">
                                     {saving ? 'Creating...' : 'Add Student'}
                                 </button>
                             </div>

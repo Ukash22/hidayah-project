@@ -201,7 +201,7 @@ const PaymentCallback = () => {
                                 <div className="flex flex-col gap-3">
                                     <button
                                         onClick={() => { clearTimeout(autoRedirectTimer.current); handleDownloadReceipt(); }}
-                                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-bold uppercase tracking-widest text-xs transition-all shadow-lg shadow-emerald-200 flex items-center justify-center gap-2"
+                                        className="w-full bg-primary hover:bg-primary-dark text-white py-3 rounded-xl font-bold uppercase tracking-widest text-xs transition-all shadow-lg shadow-primary/20 flex items-center justify-center gap-2"
                                     >
                                         📄 Download Receipt
                                     </button>
@@ -229,7 +229,7 @@ const PaymentCallback = () => {
                                 <div className="flex flex-col gap-3">
                                     <button
                                         onClick={retryVerification}
-                                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-bold uppercase tracking-widest text-xs transition-all"
+                                        className="w-full bg-primary hover:bg-primary-dark text-white py-3 rounded-xl font-bold uppercase tracking-widest text-xs transition-all"
                                     >
                                         🔄 Retry Verification
                                     </button>
@@ -253,7 +253,7 @@ const PaymentCallback = () => {
                                 <div className="flex flex-col gap-3">
                                     <button
                                         onClick={() => navigate(-1)}
-                                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-xl font-bold transition-all"
+                                        className="w-full bg-primary hover:bg-primary-dark text-white px-8 py-3 rounded-xl font-bold transition-all"
                                     >
                                         Try Again
                                     </button>

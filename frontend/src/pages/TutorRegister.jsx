@@ -388,7 +388,7 @@ const TutorRegister = () => {
                                         disabled={loading} 
                                         whileHover={{ scale: 1.02 }} 
                                         whileTap={{ scale: 0.98 }} 
-                                        className="flex-[2] bg-emerald-600 hover:bg-emerald-500 text-white py-6 rounded-card font-bold text-sm uppercase tracking-[0.4em] shadow-2xl shadow-emerald-500/20 transition-all flex items-center justify-center gap-4 disabled:opacity-50"
+                                        className="flex-[2] bg-primary hover:bg-primary-dark text-white py-6 rounded-card font-bold text-sm uppercase tracking-[0.4em] shadow-2xl shadow-primary/20 transition-all flex items-center justify-center gap-4 disabled:opacity-50"
                                     >
                                         {loading ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <>Join Faculty <IconCheckCircle2 size={20} /></>}
                                     </motion.button>

@@ -104,14 +104,14 @@ export default function TutorProfilePage() {
                                         <button
                                             type="button"
                                             onClick={() => setRateInputCurrency('NGN')}
-                                            className={`px-2 py-0.5 ${rateInputCurrency === 'NGN' ? 'bg-emerald-600 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-500'}`}
+                                            className={`px-2 py-0.5 ${rateInputCurrency === 'NGN' ? 'bg-primary text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-500'}`}
                                         >
                                             ₦ NGN
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => setRateInputCurrency('USD')}
-                                            className={`px-2 py-0.5 ${rateInputCurrency === 'USD' ? 'bg-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-500'}`}
+                                            className={`px-2 py-0.5 ${rateInputCurrency === 'USD' ? 'bg-secondary text-white' : 'bg-slate-50 dark:bg-slate-800 text-slate-500'}`}
                                         >
                                             $ USD
                                         </button>
